@@ -13,7 +13,7 @@ import { Table } from '@tiptap/extension-table'
 import TableRow from '@tiptap/extension-table-row'
 import TableCell from '@tiptap/extension-table-cell'
 import TableHeader from '@tiptap/extension-table-header'
-import { AlignCenter, AlignLeft, AlignRight, ArrowLeft, Bold, Check, ChevronDown, Clock3, FileText, Heading1, Heading2, Highlighter, Italic, Link2, List, ListOrdered, LoaderCircle, LockKeyhole, Minus, Palette, Printer, Redo2, Save, Strikethrough, Table2, Underline, Undo2 } from 'lucide-react'
+import { AlignCenter, AlignLeft, AlignRight, ArrowLeft, Bold, Check, ChevronDown, Clock3, Download, FileText, Heading1, Heading2, Highlighter, Italic, Link2, List, ListOrdered, LoaderCircle, LockKeyhole, Minus, Palette, Printer, Redo2, Save, Strikethrough, Table2, Underline, Undo2 } from 'lucide-react'
 import { restoreDocumentVersion, saveDocument } from '@/app/workspace/documents/actions'
 
 export type LegalEditorJson = ReturnType<NonNullable<ReturnType<typeof useEditor>>['getJSON']>
@@ -61,7 +61,19 @@ function ToolButton({ label, active, disabled, onClick, children }: { label: str
   return <button type="button" className={`editor-tool${active ? ' editor-tool--active' : ''}`} aria-label={label} title={label} aria-pressed={active} disabled={disabled} onMouseDown={(event) => event.preventDefault()} onClick={onClick}>{children}</button>
 }
 
-export function LegalDocumentEditor({ document, versions, firmName = 'Escritório Jurídico', canEdit, result }: { document: DocumentRecord; versions: VersionRecord[]; firmName?: string; canEdit: boolean; result?: string }) {
+type FirmBranding = {
+  name: string
+  nif: string | null
+  email: string | null
+  phone: string | null
+  address: string | null
+  website: string | null
+  logoDataUrl: string | null
+  headerText: string
+  footerText: string
+}
+
+export function LegalDocumentEditor({ document, versions, firmName = 'Escritório Jurídico', firmBranding, canEdit, result }: { document: DocumentRecord; versions: VersionRecord[]; firmName?: string; firmBranding?: FirmBranding; canEdit: boolean; result?: string }) {
   const [title, setTitle] = useState(document.title)
   const [showLetterhead, setShowLetterhead] = useState(true)
   const [saveState, setSaveState] = useState<'saved' | 'saving' | 'error'>('saved')
@@ -130,6 +142,22 @@ export function LegalDocumentEditor({ document, versions, firmName = 'Escritóri
     scheduleSave(editor.getJSON())
   }
 
+  const activeName = firmBranding?.name ?? firmName
+  const footerLine = [firmBranding?.address, firmBranding?.phone ? `Tel: ${firmBranding.phone}` : null, firmBranding?.email, firmBranding?.nif ? `NIF: ${firmBranding.nif}` : null].filter(Boolean).join(' · ')
+
+  const downloadDocument = () => {
+    const htmlBody = editor.getHTML()
+    const logoImg = firmBranding?.logoDataUrl ? `<img src="${firmBranding.logoDataUrl}" alt="Logo" style="max-height:54px;max-width:140px;object-fit:contain;" />` : ''
+    const html = `<!DOCTYPE html><html lang="pt"><head><meta charset="utf-8"><title>${title}</title><style>body{font-family:Georgia,serif;max-width:794px;margin:40px auto;padding:0 32px;color:#0f172a;line-height:1.6}header{border-bottom:2px solid #0f172a;padding-bottom:12px;margin-bottom:24px;display:flex;justify-content:space-between;align-items:center;gap:16px}footer{border-top:1px solid #cbd5e1;padding-top:10px;margin-top:40px;font-size:12px;color:#475569;text-align:center}table{width:100%;border-collapse:collapse}td,th{border:1px solid #cbd5e1;padding:6px 8px}</style></head><body><header><div style="display:flex;align-items:center;gap:12px">${logoImg}<div><strong style="font-size:16px;text-transform:uppercase;display:block">${activeName}</strong><small style="color:#475569">${firmBranding?.headerText || 'Advocacia e Consultoria Jurídica'}</small></div></div><div style="text-align:right;font-size:12px">${document.officeReference ? `<div><strong>Ref.:</strong> ${document.officeReference}</div>` : ''}${document.caseLabel ? `<div><strong>Processo:</strong> ${document.caseLabel}</div>` : ''}</div></header><main>${htmlBody}</main><footer><div>${firmBranding?.footerText || `Documento oficial emitido por ${activeName}.`}</div>${footerLine ? `<div>${footerLine}</div>` : ''}</footer></body></html>`
+    const blob = new Blob([html], { type: 'text/html;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const link = window.document.createElement('a')
+    link.href = url
+    link.download = `${(document.officeReference ?? title).replace(/[^a-zA-Z0-9_-]/g, '_')}.html`
+    link.click()
+    URL.revokeObjectURL(url)
+  }
+
   return <main className="legal-editor-page">
     <header className="editor-topline">
       <Link className="editor-back-link" href="/workspace/documents"><ArrowLeft aria-hidden="true" /> Arquivo documental</Link>
@@ -167,6 +195,7 @@ export function LegalDocumentEditor({ document, versions, firmName = 'Escritóri
       <ToolButton label="Anular" disabled={!canEdit || !editor.can().undo()} onClick={() => editor.chain().focus().undo().run()}><Undo2 /></ToolButton>
       <ToolButton label="Refazer" disabled={!canEdit || !editor.can().redo()} onClick={() => editor.chain().focus().redo().run()}><Redo2 /></ToolButton>
       <button type="button" className="editor-print-button" onClick={() => setShowLetterhead((prev) => !prev)}>{showLetterhead ? 'Ocultar timbrado' : 'Mostrar timbrado'}</button>
+      <button type="button" className="editor-print-button" onClick={downloadDocument}><Download /> Baixar</button>
       <button type="button" className="editor-print-button" onClick={() => window.print()}><Printer /> Imprimir / PDF</button>
     </div>
     <div className="editor-template-row" aria-label="Modelos jurídicos">
@@ -179,10 +208,15 @@ export function LegalDocumentEditor({ document, versions, firmName = 'Escritóri
       <div className="editor-ruler" aria-hidden="true"><span>0</span><span>2</span><span>4</span><span>6</span><span>8</span><span>10</span><span>12</span><span>14</span><span>16</span></div>
       <section className="editor-paper" aria-label="Página do documento A4">
         {showLetterhead && (
-          <header style={{ borderBottom: '2px solid #1e293b', paddingBottom: '0.75rem', marginBottom: '1.25rem', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: '1rem' }}>
-            <div>
-              <strong style={{ fontSize: '1.05rem', letterSpacing: '0.04em', textTransform: 'uppercase', color: '#0f172a', display: 'block' }}>{firmName}</strong>
-              <small style={{ color: '#475569', letterSpacing: '0.06em', textTransform: 'uppercase', fontSize: '0.72rem' }}>Advocacia e Consultoria Jurídica</small>
+          <header style={{ borderBottom: '2px solid #1e293b', paddingBottom: '0.75rem', marginBottom: '1.25rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+              {firmBranding?.logoDataUrl && (
+                <img src={firmBranding.logoDataUrl} alt={`Logotipo ${activeName}`} style={{ maxHeight: '48px', maxWidth: '120px', objectFit: 'contain' }} />
+              )}
+              <div>
+                <strong style={{ fontSize: '1.05rem', letterSpacing: '0.04em', textTransform: 'uppercase', color: '#0f172a', display: 'block' }}>{activeName}</strong>
+                <small style={{ color: '#475569', letterSpacing: '0.04em', fontSize: '0.74rem' }}>{firmBranding?.headerText || 'Advocacia e Consultoria Jurídica'}</small>
+              </div>
             </div>
             <div style={{ textAlign: 'right', fontSize: '0.76rem', color: '#334155' }}>
               {document.officeReference && <div><strong>Ref.:</strong> {document.officeReference}</div>}
@@ -191,7 +225,13 @@ export function LegalDocumentEditor({ document, versions, firmName = 'Escritóri
           </header>
         )}
         <EditorContent editor={editor} className="legal-rich-editor" />
-        <span className="editor-page-number">{firmName} · {document.officeReference ?? 'DOC'} · {document.status === 'draft' ? 'RASCUNHO' : document.status.toUpperCase()}</span>
+        {showLetterhead && (
+          <footer style={{ borderTop: '1px solid #cbd5e1', marginTop: '2rem', paddingTop: '0.6rem', fontSize: '0.72rem', color: '#475569', textAlign: 'center' }}>
+            <div>{firmBranding?.footerText || `Documento oficial emitido por ${activeName}.`}</div>
+            {footerLine && <div style={{ marginTop: '0.15rem' }}>{footerLine}</div>}
+          </footer>
+        )}
+        <span className="editor-page-number">{activeName} · {document.officeReference ?? 'DOC'} · {document.status === 'draft' ? 'RASCUNHO' : document.status.toUpperCase()}</span>
       </section>
     </div>
     <footer className="editor-statusbar"><span>{wordCount} palavras</span><span>Formato A4 · Retrato</span><span>Zoom 100%</span></footer>

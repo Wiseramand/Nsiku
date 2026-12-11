@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
-import { Banknote, BarChart3, BookOpen, Building2, BriefcaseBusiness, CalendarDays, ChevronDown, ClipboardList, Clock, FileText, GitBranch, LayoutDashboard, LogOut, MailCheck, Menu, ShieldCheck, UsersRound, X, MessageCircle, Sparkles, LifeBuoy, ListChecks } from 'lucide-react'
+import { Banknote, BarChart3, BookOpen, Building2, BriefcaseBusiness, CalendarDays, ChevronDown, ClipboardList, Clock, FileArchive, FileText, GitBranch, LayoutDashboard, LogOut, MailCheck, Menu, Settings, ShieldCheck, UsersRound, X, MessageCircle, Sparkles, LifeBuoy, ListChecks } from 'lucide-react'
 import { signOut } from '@/lib/auth-client'
 import { BrandMark } from '@/components/brand-mark'
 
@@ -32,12 +32,14 @@ export function WorkspaceShell({ user, firm, permissions = [], children }: Works
     { href: '/workspace/timesheet', label: 'Timesheet', permission: 'cases.read', icon: Clock },
     { href: '/workspace/calendar', label: 'Agenda jurídica', permission: 'calendar.read', icon: CalendarDays },
     { href: '/workspace/documents', label: 'Documentos', permission: 'documents.read', icon: FileText },
+    { href: '/workspace/archives', label: 'Arquivos', permission: 'documents.read', icon: FileArchive },
     { href: '/workspace/correspondence', label: 'Protocolo', permission: 'documents.read', icon: MailCheck },
     { href: '/workspace/legislation', label: 'Legislação', permission: 'documents.read', icon: BookOpen },
     { href: '/workspace/intelligence', label: 'NSIKU Intelligence', permission: 'documents.read', icon: Sparkles },
     { href: '/workspace/finance', label: 'Financeiro', permission: 'finance.read', icon: Banknote },
     { href: '/workspace/reports', label: 'Relatórios', permission: 'dashboard.read', icon: BarChart3 },
     { href: '/workspace/portal', label: 'Portal do cliente', permission: 'clients.manage', icon: MessageCircle },
+    { href: '/workspace/firm-profile', label: 'Perfil da empresa', permission: 'organization.read', icon: Settings },
     { href: '/workspace/onboarding', label: 'Primeiros passos', permission: 'dashboard.read', icon: ListChecks },
     { href: '/workspace/support', label: 'Ajuda e suporte', permission: 'dashboard.read', icon: LifeBuoy },
   ].filter((item) => permissions.includes(item.permission))

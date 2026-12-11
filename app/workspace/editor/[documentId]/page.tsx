@@ -3,7 +3,7 @@ import { notFound } from 'next/navigation'
 import { LegalDocumentEditor } from '@/components/workspace/legal-document-editor'
 import type { LegalEditorJson } from '@/components/workspace/legal-document-editor'
 import { db } from '@/lib/db'
-import { lawFirmCases, lawFirmDocumentVersions, lawFirmDocuments, lawFirmClients, user as userTable } from '@/lib/db/schema'
+import { lawFirmCases, lawFirmDocumentVersions, lawFirmDocuments, lawFirmClients, lawFirms, user as userTable } from '@/lib/db/schema'
 import { requireWorkspacePermission } from '@/lib/workspace-context'
 
 export const metadata = { title: 'Editor jurídico | NSIKU' }
@@ -61,6 +61,18 @@ export default async function LegalDocumentPage({ params, searchParams }: { para
       .leftJoin(userTable, eq(userTable.id, lawFirmDocumentVersions.createdBy))
       .where(and(eq(lawFirmDocumentVersions.tenantId, tenantId), eq(lawFirmDocumentVersions.documentId, documentId)))
       .orderBy(desc(lawFirmDocumentVersions.versionNumber)).limit(30)
+    const [firmDetails] = await tx.select({
+      name: lawFirms.name,
+      nif: lawFirms.nif,
+      email: lawFirms.email,
+      phone: lawFirms.phone,
+      address: lawFirms.address,
+      website: lawFirms.website,
+      logoDataUrl: lawFirms.logoDataUrl,
+      headerText: lawFirms.headerText,
+      footerText: lawFirms.footerText,
+    }).from(lawFirms).where(eq(lawFirms.id, tenantId)).limit(1)
+
     return {
       document: {
         id: document.id,
@@ -74,10 +86,21 @@ export default async function LegalDocumentPage({ params, searchParams }: { para
         isPrivate: document.isPrivate,
       },
       versions,
+      firmBranding: firmDetails ?? {
+        name: context.workspace.firm?.name ?? 'Escritório Jurídico',
+        nif: null,
+        email: null,
+        phone: null,
+        address: null,
+        website: null,
+        logoDataUrl: null,
+        headerText: '',
+        footerText: '',
+      },
       canEdit: context.permissions.includes('documents.update') && (document.ownerUserId === userId || canManage),
     }
   })
 
   if (!data) notFound()
-  return <LegalDocumentEditor document={data.document} versions={data.versions} firmName={context.workspace.firm?.name ?? 'Escritório Jurídico'} canEdit={data.canEdit} result={result} />
+  return <LegalDocumentEditor document={data.document} versions={data.versions} firmName={data.firmBranding.name} firmBranding={data.firmBranding} canEdit={data.canEdit} result={result} />
 }

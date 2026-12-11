@@ -52,6 +52,14 @@ export const lawFirms = pgTable('law_firms', {
   slug: text('slug').notNull().unique(),
   status: text('status').notNull().default('active'),
   plan: text('plan').notNull().default('starter'),
+  nif: text('nif'),
+  email: text('email'),
+  phone: text('phone'),
+  address: text('address'),
+  website: text('website'),
+  logoDataUrl: text('logo_data_url'),
+  headerText: text('header_text').notNull().default(''),
+  footerText: text('footer_text').notNull().default(''),
   createdBy: text('created_by'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 })
@@ -406,6 +414,23 @@ export const lawFirmCorrespondence = pgTable('law_firm_correspondence', {
   createdBy: text('created_by').notNull(),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+})
+
+export const lawFirmArchives = pgTable('law_firm_archives', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  tenantId: uuid('tenant_id').notNull(),
+  clientId: uuid('client_id'),
+  caseId: uuid('case_id'),
+  title: text('title').notNull(),
+  category: text('category').notNull().default('Geral'),
+  fileName: text('file_name').notNull(),
+  mimeType: text('mime_type').notNull(),
+  fileSize: integer('file_size').notNull(),
+  storageUrl: text('storage_url'),
+  fileDataBase64: text('file_data_base64'),
+  notes: text('notes').notNull().default(''),
+  uploadedBy: text('uploaded_by').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 })
 
 export const lawFirmFinancialRecords = pgTable('law_firm_financial_records', {

@@ -11,13 +11,83 @@ const modules = [
   { icon: LockKeyhole, title: 'Portal do cliente', text: 'Partilhe actualizações e documentos autorizados com os seus clientes.' },
 ]
 
+const subscriptionPlans = [
+  {
+    name: 'Essencial',
+    badge: 'ATÉ 3 UTILIZADORES',
+    price: '45.000 Kz',
+    period: '/mês',
+    description: 'Para advogados em prática individual e pequenos escritórios que precisam de organização rigorosa.',
+    features: [
+      'Clientes e Processos (estados ativo, inativo e suspenso)',
+      'Agenda jurídica e Calculadora de prazos (feriados de Angola)',
+      'Documentos com referência do escritório e modelos padrão',
+      'Arquivos por cliente com upload multi-formato (até 5 GB)',
+      'Papel timbrado com logotipo, cabeçalho e rodapé',
+    ],
+    cta: 'Começar com Essencial',
+    href: '/sign-up',
+    highlighted: false,
+  },
+  {
+    name: 'Profissional',
+    badge: 'MAIS POPULAR · ATÉ 15 UTILIZADORES',
+    price: '125.000 Kz',
+    period: '/mês',
+    description: 'Para escritórios em crescimento com equipa multidisciplinar, estagiários e controlo financeiro.',
+    features: [
+      'Tudo incluído no plano Essencial',
+      'Departamentos, cargos, papéis e permissões RBAC',
+      'Gestão de Estágio (cédula, transição, avaliação e patrono)',
+      'Timesheet de horas e faturação financeira integrada',
+      'Protocolo de correspondência, Legislação e Chat interno',
+    ],
+    cta: 'Escolher Profissional',
+    href: '/sign-up',
+    highlighted: true,
+  },
+  {
+    name: 'Sociedade',
+    badge: 'ATÉ 40 UTILIZADORES',
+    price: '260.000 Kz',
+    period: '/mês',
+    description: 'Para sociedades de advogados estruturadas com portal de clientes, IA jurídica e relatórios.',
+    features: [
+      'Tudo incluído no plano Profissional',
+      'Portal do Cliente (partilha segura de documentos e mensagens)',
+      'NSIKU Intelligence (assistente de análise jurídica com IA)',
+      'Relatórios executivos de produtividade, cobrança e carteira',
+      'Arquivos expandidos (50 GB) e suporte prioritário',
+    ],
+    cta: 'Escolher Sociedade',
+    href: '/sign-up',
+    highlighted: false,
+  },
+  {
+    name: 'Por Solicitação',
+    badge: 'ENTERPRISE · SOB CONSULTA',
+    price: 'Sob consulta',
+    period: '',
+    description: 'Para grandes sociedades, grupos empresariais e departamentos jurídicos com requisitos específicos.',
+    features: [
+      'Utilizadores, departamentos e escritórios ilimitados',
+      'Implantação dedicada, SLA garantido e migração de dados',
+      'Integrações à medida e armazenamento dedicado',
+      'Formação da equipa e gestor de conta dedicado',
+    ],
+    cta: 'Solicitar proposta',
+    href: '/sign-up',
+    highlighted: false,
+  },
+]
+
 export function InstitutionalSite() {
   return (
     <main className="institutional-site">
       <header className="site-header">
         <Link href="/" aria-label="NSIKU — início"><BrandMark compact /></Link>
         <nav aria-label="Navegação principal" className="site-nav">
-          <a href="#plataforma">Plataforma</a><a href="#principios">Segurança</a><a href="#contacto">Contacto</a>
+          <a href="#plataforma">Plataforma</a><a href="#planos">Planos</a><a href="#principios">Segurança</a><a href="#contacto">Contacto</a>
         </nav>
         <div className="site-header-actions"><Link className="site-login" href="/sign-in">Entrar</Link><Link className="site-button site-button--dark" href="/sign-up">Solicitar acesso <ArrowRight aria-hidden="true" /></Link></div>
       </header>
@@ -44,6 +114,51 @@ export function InstitutionalSite() {
       <section className="site-platform section-container" id="plataforma">
         <div className="site-section-heading"><div><span className="site-kicker">UMA PLATAFORMA, MÚLTIPLAS ÁREAS</span><h2>O trabalho jurídico<br /><em>liga-se num só lugar.</em></h2></div><p>Menos informação dispersa. Mais visibilidade sobre o que acontece, quem acompanha e o que precisa de atenção.</p></div>
         <div className="site-module-grid">{modules.map(({ icon: Icon, title, text }, index) => <article className="site-module-card" key={title}><span className="site-module-index">0{index + 1}</span><Icon aria-hidden="true" /><h3>{title}</h3><p>{text}</p></article>)}</div>
+      </section>
+
+      <section className="site-platform section-container" id="planos">
+        <div className="site-section-heading">
+          <div>
+            <span className="site-kicker">PLANOS DE SUBSCRIÇÃO</span>
+            <h2>Escolha o plano certo<br /><em>para a dimensão do seu escritório.</em></h2>
+          </div>
+          <p>Três planos estruturados para escritórios reais em Angola, além de uma opção sob consulta para operações de grande escala.</p>
+        </div>
+        <div style={{ display: 'grid', gap: '1rem', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))' }}>
+          {subscriptionPlans.map((plan) => (
+            <article
+              key={plan.name}
+              className="site-module-card"
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                justifyContent: 'space-between',
+                border: plan.highlighted ? '2px solid #b58938' : undefined,
+              }}
+            >
+              <div>
+                <span className="site-module-index">{plan.badge}</span>
+                <h3>{plan.name}</h3>
+                <div style={{ fontSize: '1.5rem', fontWeight: 700, margin: '0.5rem 0' }}>
+                  {plan.price}
+                  {plan.period && <small style={{ fontSize: '0.85rem', fontWeight: 400 }}>{plan.period}</small>}
+                </div>
+                <p style={{ marginBottom: '0.85rem' }}>{plan.description}</p>
+                <ul style={{ listStyle: 'none', padding: 0, margin: '0 0 1rem 0', display: 'grid', gap: '0.4rem', fontSize: '0.86rem' }}>
+                  {plan.features.map((feat) => (
+                    <li key={feat} style={{ display: 'flex', gap: '0.4rem', alignItems: 'flex-start' }}>
+                      <Check size={14} style={{ flexShrink: 0, marginTop: '0.2rem' }} aria-hidden="true" />
+                      <span>{feat}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              <Link className={`site-button ${plan.highlighted ? 'site-button--gold' : 'site-button--dark'}`} href={plan.href}>
+                {plan.cta} <ArrowRight aria-hidden="true" />
+              </Link>
+            </article>
+          ))}
+        </div>
       </section>
 
       <section className="site-principles" id="principios"><div className="site-principles-inner"><div><span className="site-kicker">CONFIANÇA, DESDE A ESTRUTURA</span><h2>O contexto certo.<br /><em>O acesso adequado.</em></h2><p>Uma organização por escritório, com permissões definidas por função e área de trabalho. A informação confidencial deve permanecer sob controlo de quem tem autorização para a consultar.</p><Link className="site-text-link site-text-link--light" href="/sign-up">Conhecer o espaço de trabalho <ArrowRight aria-hidden="true" /></Link></div><div className="site-principle-list"><article><span>01</span><div><strong>Separação por escritório</strong><p>Os dados de cada escritório são organizados no seu próprio espaço.</p></div></article><article><span>02</span><div><strong>Acessos por função</strong><p>Permissões granulares para alinhar o acesso às responsabilidades da equipa.</p></div></article><article><span>03</span><div><strong>Revisão e responsabilidade</strong><p>Fluxos de aprovação ajudam a manter o controlo sobre documentos e tarefas.</p></div></article></div></div></section>
