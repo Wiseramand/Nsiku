@@ -1,0 +1,56 @@
+import Link from 'next/link'
+import { ArrowDown, ArrowRight, BriefcaseBusiness, CalendarDays, Check, FileText, Landmark, LockKeyhole, Sparkles, UsersRound } from 'lucide-react'
+import { BrandMark } from '@/components/brand-mark'
+
+const modules = [
+  { icon: BriefcaseBusiness, title: 'Processos e clientes', text: 'Acompanhe assuntos, intervenientes, prazos e histórico num só espaço.' },
+  { icon: FileText, title: 'Documentos jurídicos', text: 'Redija, organize e encaminhe documentos para revisão e aprovação.' },
+  { icon: CalendarDays, title: 'Tarefas e agenda', text: 'Coordene responsabilidades, audiências e datas importantes da equipa.' },
+  { icon: UsersRound, title: 'Equipa e permissões', text: 'Estruture departamentos e defina acessos segundo cada função.' },
+  { icon: Landmark, title: 'Gestão financeira', text: 'Registe honorários, despesas e pagamentos associados ao trabalho jurídico.' },
+  { icon: LockKeyhole, title: 'Portal do cliente', text: 'Partilhe actualizações e documentos autorizados com os seus clientes.' },
+]
+
+export function InstitutionalSite() {
+  return (
+    <main className="institutional-site">
+      <header className="site-header">
+        <Link href="/" aria-label="NSIKU — início"><BrandMark compact /></Link>
+        <nav aria-label="Navegação principal" className="site-nav">
+          <a href="#plataforma">Plataforma</a><a href="#principios">Segurança</a><a href="#contacto">Contacto</a>
+        </nav>
+        <div className="site-header-actions"><Link className="site-login" href="/sign-in">Entrar</Link><Link className="site-button site-button--dark" href="/sign-up">Solicitar acesso <ArrowRight aria-hidden="true" /></Link></div>
+      </header>
+
+      <section className="site-hero">
+        <div className="site-hero-copy">
+          <span className="site-kicker"><i /> TECNOLOGIA JURÍDICA PARA ANGOLA</span>
+          <h1>Mais clareza na gestão.<br /><em>Mais tempo para a advocacia.</em></h1>
+          <p>Uma plataforma para organizar o trabalho do escritório — dos processos e documentos à equipa, agenda e gestão financeira.</p>
+          <div className="site-hero-actions"><Link className="site-button site-button--gold" href="/sign-up">Conhecer a NSIKU <ArrowRight aria-hidden="true" /></Link><a className="site-text-link" href="#plataforma">Explorar a plataforma <ArrowDown aria-hidden="true" /></a></div>
+          <div className="site-hero-note"><span className="site-note-mark"><Check aria-hidden="true" /></span><span>Concebida para a realidade dos escritórios de advocacia angolanos.</span></div>
+        </div>
+        <div className="site-hero-art" aria-label="Visão ilustrativa do espaço de trabalho NSIKU" role="img">
+          <div className="site-orbit site-orbit--outer" /><div className="site-orbit site-orbit--inner" />
+          <div className="site-art-seal"><Landmark aria-hidden="true" /><span>NSIKU</span><small>GESTÃO JURÍDICA</small></div>
+          <div className="site-art-card site-art-card--top"><span className="site-art-dot" /><span>ESPAÇO DE TRABALHO</span><strong>Uma visão. Toda a equipa.</strong></div>
+          <div className="site-art-card site-art-card--bottom"><span className="site-art-number">06</span><span><small>MÓDULOS INTEGRADOS</small><strong>Do processo ao cliente</strong></span><ArrowRight aria-hidden="true" /></div>
+          <span className="site-art-caption">LEGAL INTELLIGENCE &amp; MANAGEMENT · LUANDA</span>
+        </div>
+      </section>
+
+      <div className="site-trust-strip"><span>O ESCRITÓRIO, COM MAIS CONTEXTO</span><span className="site-trust-divider" /><span>PROCESSOS</span><span>DOCUMENTOS</span><span>EQUIPA</span><span>CLIENTES</span></div>
+
+      <section className="site-platform section-container" id="plataforma">
+        <div className="site-section-heading"><div><span className="site-kicker">UMA PLATAFORMA, MÚLTIPLAS ÁREAS</span><h2>O trabalho jurídico<br /><em>liga-se num só lugar.</em></h2></div><p>Menos informação dispersa. Mais visibilidade sobre o que acontece, quem acompanha e o que precisa de atenção.</p></div>
+        <div className="site-module-grid">{modules.map(({ icon: Icon, title, text }, index) => <article className="site-module-card" key={title}><span className="site-module-index">0{index + 1}</span><Icon aria-hidden="true" /><h3>{title}</h3><p>{text}</p></article>)}</div>
+      </section>
+
+      <section className="site-principles" id="principios"><div className="site-principles-inner"><div><span className="site-kicker">CONFIANÇA, DESDE A ESTRUTURA</span><h2>O contexto certo.<br /><em>O acesso adequado.</em></h2><p>Uma organização por escritório, com permissões definidas por função e área de trabalho. A informação confidencial deve permanecer sob controlo de quem tem autorização para a consultar.</p><Link className="site-text-link site-text-link--light" href="/sign-up">Conhecer o espaço de trabalho <ArrowRight aria-hidden="true" /></Link></div><div className="site-principle-list"><article><span>01</span><div><strong>Separação por escritório</strong><p>Os dados de cada escritório são organizados no seu próprio espaço.</p></div></article><article><span>02</span><div><strong>Acessos por função</strong><p>Permissões granulares para alinhar o acesso às responsabilidades da equipa.</p></div></article><article><span>03</span><div><strong>Revisão e responsabilidade</strong><p>Fluxos de aprovação ajudam a manter o controlo sobre documentos e tarefas.</p></div></article></div></div></section>
+
+      <section className="site-materials section-container" id="contacto"><div className="site-materials-copy"><span className="site-kicker">MATERIAIS PARA A SUA EQUIPA</span><h2>Apresente a NSIKU<br /><em>à sua maneira.</em></h2><p>Explore os materiais comerciais, personalize a mensagem para o seu escritório e exporte uma versão pronta a partilhar.</p><Link className="site-button site-button--dark" href="/materiais-comerciais">Abrir kit comercial <ArrowRight aria-hidden="true" /></Link></div><div className="site-material-preview"><div className="site-doc-top"><BrandMark compact /><span>APRESENTAÇÃO · 2026</span></div><div className="site-doc-rule" /><span className="site-doc-label">GESTÃO JURÍDICA, COM MAIS CLAREZA</span><strong>NSIKU</strong><p>Uma plataforma. Múltiplas áreas.<br />Uma advocacia mais eficiente.</p><div className="site-doc-bottom"><span>LUANDA, ANGOLA</span><span>01 / 03</span></div></div></section>
+
+      <footer className="site-footer"><Link href="/" aria-label="NSIKU — início"><BrandMark compact /></Link><span>Uma plataforma. Múltiplas áreas. Uma advocacia mais eficiente.</span><small>© {new Date().getFullYear()} NSIKU · LEGAL INTELLIGENCE &amp; MANAGEMENT</small></footer>
+    </main>
+  )
+}

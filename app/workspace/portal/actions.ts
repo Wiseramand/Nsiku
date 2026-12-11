@@ -1,0 +1,154 @@
+'use server'
+
+import { revalidatePath } from 'next/cache'
+import { redirect } from 'next/navigation'
+import { and, desc, eq, sql } from 'drizzle-orm'
+import { headers } from 'next/headers'
+import { auth } from '@/lib/auth'
+import { db } from '@/lib/db'
+import {
+  lawFirmAuditLogs,
+  lawFirmClientMessages,
+  lawFirmClientPortalAccess,
+  lawFirmClients,
+  lawFirmDocuments,
+  user as userTable,
+} from '@/lib/db/schema'
+import { setTenantContext } from '@/lib/tasks'
+import { requireWorkspacePermission } from '@/lib/workspace-context'
+
+const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+
+function readValue(formData: FormData, key: string, max: number) {
+  return String(formData.get(key) ?? '').trim().slice(0, max)
+}
+
+export async function grantClientPortalAccess(formData: FormData) {
+  const context = await requireWorkspacePermission('clients.manage')
+  const clientId = readValue(formData, 'clientId', 36)
+  if (!uuidPattern.test(clientId)) redirect('/workspace/portal?result=invalid')
+
+  try {
+    await db.transaction(async (tx) => {
+      const tenantId = context.workspace.tenantId
+      const userId = context.session.user.id
+      await setTenantContext(tx, userId, tenantId)
+      const [client] = await tx.select({ id: lawFirmClients.id, email: lawFirmClients.email })
+        .from(lawFirmClients)
+        .where(and(eq(lawFirmClients.id, clientId), eq(lawFirmClients.tenantId, tenantId), eq(lawFirmClients.status, 'active')))
+        .limit(1)
+      if (!client?.email) throw new Error('client-email-required')
+      const [account] = await tx.select({ id: userTable.id })
+        .from(userTable)
+        .where(and(sql`lower(${userTable.email}) = lower(${client.email})`, eq(userTable.emailVerified, true)))
+        .limit(1)
+      if (!account) throw new Error('verified-account-required')
+      await tx.insert(lawFirmClientPortalAccess).values({ tenantId, clientId, userId: account.id, createdBy: userId })
+        .onConflictDoUpdate({ target: [lawFirmClientPortalAccess.tenantId, lawFirmClientPortalAccess.clientId, lawFirmClientPortalAccess.userId], set: { status: 'active' } })
+      await tx.insert(lawFirmAuditLogs).values({
+        tenantId, actorUserId: userId, action: 'client.portal.access.granted', entityType: 'client', entityId: clientId,
+        details: { accountUserId: account.id },
+      })
+    })
+  } catch {
+    redirect('/workspace/portal?result=grant-error')
+  }
+  revalidatePath('/workspace/portal')
+  revalidatePath('/portal')
+  redirect('/workspace/portal?result=access-granted')
+}
+
+export async function revokeClientPortalAccess(formData: FormData) {
+  const context = await requireWorkspacePermission('clients.manage')
+  const accessId = readValue(formData, 'accessId', 36)
+  if (!uuidPattern.test(accessId)) redirect('/workspace/portal?result=invalid')
+  await db.transaction(async (tx) => {
+    const tenantId = context.workspace.tenantId
+    const userId = context.session.user.id
+    await setTenantContext(tx, userId, tenantId)
+    const [access] = await tx.update(lawFirmClientPortalAccess).set({ status: 'disabled' })
+      .where(and(eq(lawFirmClientPortalAccess.id, accessId), eq(lawFirmClientPortalAccess.tenantId, tenantId)))
+      .returning({ clientId: lawFirmClientPortalAccess.clientId })
+    if (access) await tx.insert(lawFirmAuditLogs).values({
+      tenantId, actorUserId: userId, action: 'client.portal.access.revoked', entityType: 'client', entityId: access.clientId, details: {},
+    })
+  })
+  revalidatePath('/workspace/portal')
+  revalidatePath('/portal')
+  redirect('/workspace/portal?result=access-revoked')
+}
+
+export async function setPortalDocumentSharing(formData: FormData) {
+  const context = await requireWorkspacePermission('documents.manage')
+  const documentId = readValue(formData, 'documentId', 36)
+  const nextState = readValue(formData, 'nextState', 8) === 'share'
+  if (!uuidPattern.test(documentId)) redirect('/workspace/portal?result=invalid')
+  await db.transaction(async (tx) => {
+    const tenantId = context.workspace.tenantId
+    const userId = context.session.user.id
+    await setTenantContext(tx, userId, tenantId)
+    const [document] = await tx.update(lawFirmDocuments).set({ portalShared: nextState, updatedAt: new Date() })
+      .where(and(
+        eq(lawFirmDocuments.id, documentId),
+        eq(lawFirmDocuments.tenantId, tenantId),
+        eq(lawFirmDocuments.isPrivate, false),
+      )).returning({ id: lawFirmDocuments.id, clientId: lawFirmDocuments.clientId })
+    if (!document || !document.clientId) throw new Error('document-not-shareable')
+    await tx.insert(lawFirmAuditLogs).values({
+      tenantId, actorUserId: userId, action: nextState ? 'client.portal.document.shared' : 'client.portal.document.unshared',
+      entityType: 'document', entityId: document.id, details: { clientId: document.clientId },
+    })
+  })
+  revalidatePath('/workspace/portal')
+  revalidatePath('/portal')
+  redirect('/workspace/portal?result=document-updated')
+}
+
+export async function sendFirmPortalMessage(formData: FormData) {
+  const context = await requireWorkspacePermission('clients.manage')
+  const clientId = readValue(formData, 'clientId', 36)
+  const body = readValue(formData, 'body', 5000)
+  if (!uuidPattern.test(clientId) || body.length < 1) redirect('/workspace/portal?result=invalid')
+  await db.transaction(async (tx) => {
+    const tenantId = context.workspace.tenantId
+    const userId = context.session.user.id
+    await setTenantContext(tx, userId, tenantId)
+    const [access] = await tx.select({ id: lawFirmClientPortalAccess.id })
+      .from(lawFirmClientPortalAccess)
+      .where(and(
+        eq(lawFirmClientPortalAccess.tenantId, tenantId),
+        eq(lawFirmClientPortalAccess.clientId, clientId),
+        eq(lawFirmClientPortalAccess.status, 'active'),
+      )).limit(1)
+    if (!access) throw new Error('portal-access-required')
+    await tx.insert(lawFirmClientMessages).values({ tenantId, clientId, senderUserId: userId, senderType: 'firm', body })
+    await tx.insert(lawFirmAuditLogs).values({ tenantId, actorUserId: userId, action: 'client.portal.message.sent', entityType: 'client', entityId: clientId, details: { senderType: 'firm' } })
+  })
+  revalidatePath('/workspace/portal')
+  revalidatePath('/portal')
+  redirect('/workspace/portal?result=message-sent')
+}
+
+export async function sendClientPortalMessage(formData: FormData) {
+  const session = await auth.api.getSession({ headers: await headers() })
+  if (!session?.user) redirect('/sign-in')
+  const body = readValue(formData, 'body', 5000)
+  if (!body) redirect('/portal?result=invalid')
+  const access = await db.transaction(async (tx) => {
+    await tx.execute(sql`select set_config('app.user_id', ${session.user.id}, true)`)
+    const [portalAccess] = await tx.select({ tenantId: lawFirmClientPortalAccess.tenantId, clientId: lawFirmClientPortalAccess.clientId })
+      .from(lawFirmClientPortalAccess)
+      .where(and(eq(lawFirmClientPortalAccess.userId, session.user.id), eq(lawFirmClientPortalAccess.status, 'active')))
+      .orderBy(desc(lawFirmClientPortalAccess.createdAt)).limit(1)
+    if (!portalAccess) return null
+    await setTenantContext(tx, session.user.id, portalAccess.tenantId)
+    await tx.insert(lawFirmClientMessages).values({
+      tenantId: portalAccess.tenantId, clientId: portalAccess.clientId, senderUserId: session.user.id, senderType: 'client', body,
+    })
+    return portalAccess
+  })
+  if (!access) redirect('/workspace')
+  revalidatePath('/portal')
+  revalidatePath('/workspace/portal')
+  redirect('/portal?result=message-sent')
+}
