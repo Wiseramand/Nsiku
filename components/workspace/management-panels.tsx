@@ -15,27 +15,17 @@ import {
   createRole,
   deleteRole,
   updateDepartment,
-  updateMemberProfile,
   updatePosition,
   updateRole,
   updateRolePermissions,
 } from '@/app/workspace/management-actions'
+import { MembersInteractiveList, type MemberItem } from '@/components/workspace/members-interactive'
 import { permissionCatalog } from '@/lib/permissions'
 
 type Department = { id: string; name: string; code: string; description: string; status: string; parentId: string | null }
 type Position = { id: string; title: string; code: string; description: string; status: string; departmentId: string | null }
 type Role = { id: string; code: string; name: string; description: string; isSystem: boolean; memberCount?: number }
-type Member = {
-  userId: string
-  name: string
-  email: string
-  role: string
-  status: string
-  positionId: string | null
-  supervisorUserId: string | null
-  departmentIds: string[]
-  primaryDepartmentId: string | null
-}
+type Member = MemberItem
 
 type DepartmentPanelProps = {
   departments: Department[]
@@ -288,26 +278,16 @@ export function MembersPanel({
           <div className="member-field-grid"><label className="management-label">E-mail da conta<input className="management-input" type="email" name="email" required maxLength={254} autoComplete="email" placeholder="nome@escritorio.ao" /></label><label className="management-label">Papel inicial<select className="management-input" name="roleCode" required defaultValue=""><option value="" disabled>Selecionar papel</option>{roles.map((role) => <option key={role.id} value={role.code}>{role.name}</option>)}</select></label></div>
           <button className="button-primary management-submit" type="submit">Associar membro</button>
         </form>}
-        <div className="member-list">{members.length === 0 ? <p className="management-empty">Ainda não existem membros neste escritório.</p> : members.map((member) => (
-          <article className="member-card" key={member.userId}>
-            <header className="member-card-heading"><span className="user-avatar member-avatar">{member.name.slice(0, 1).toUpperCase()}</span><div className="member-identity"><strong>{member.name}</strong><span>{member.email}</span></div><span className={`management-status${member.status === 'inactive' ? ' management-status--inactive' : ''}`}>{member.status === 'active' ? 'ATIVO' : 'INATIVO'}</span></header>
-            {canManage ? <form action={updateMemberProfile} className="member-edit-form">
-              <input type="hidden" name="userId" value={member.userId} />
-              {!canManageRoles && <input type="hidden" name="roleCode" value={member.role} />}
-              {!canReadPositions && <input type="hidden" name="positionId" value={member.positionId ?? ''} />}
-              <div className="member-field-grid">
-                {canManageRoles && <label className="management-label">Papel de acesso<select className="management-input" name="roleCode" defaultValue={member.role} required>{roles.map((role) => <option key={role.id} value={role.code}>{role.name}</option>)}</select></label>}
-                {canReadPositions && <label className="management-label">Cargo profissional<select className="management-input" name="positionId" defaultValue={member.positionId ?? ''}><option value="">Sem cargo atribuído</option>{positions.filter((position) => position.status === 'active').map((position) => <option key={position.id} value={position.id}>{position.title}</option>)}</select></label>}
-                <label className="management-label">Supervisor<select className="management-input" name="supervisorUserId" defaultValue={member.supervisorUserId ?? ''}><option value="">Sem supervisor</option>{members.filter((candidate) => candidate.userId !== member.userId && candidate.status === 'active').map((candidate) => <option key={candidate.userId} value={candidate.userId}>{candidate.name}</option>)}</select></label>
-                <label className="management-label">Estado<select className="management-input" name="status" defaultValue={member.status}><option value="active">Ativo</option><option value="inactive">Inativo</option></select></label>
-              </div>
-              {canReadDepartments && <><input type="hidden" name="departmentAssignmentsEditable" value="1" /><fieldset className="member-department-fieldset"><legend>Departamentos</legend>{departments.filter((department) => department.status === 'active').length === 0 ? <p className="management-empty">Crie um departamento antes de associar a equipa.</p> : <div className="department-checkboxes">{departments.filter((department) => department.status === 'active').map((department) => <label key={department.id} className="department-checkbox"><input type="checkbox" name="departmentId" value={department.id} defaultChecked={member.departmentIds.includes(department.id)} /><span>{department.name}</span></label>)}</div>}</fieldset>
-              <div className="member-form-footer"><label className="management-label management-label--compact">Departamento principal<select className="management-input" name="primaryDepartmentId" defaultValue={member.primaryDepartmentId ?? ''}><option value="">Nenhum</option>{departments.filter((department) => department.status === 'active').map((department) => <option key={department.id} value={department.id}>{department.name}</option>)}</select></label><button className="button-primary management-submit" type="submit">Guardar perfil</button></div></>}
-              {!canReadDepartments && <div className="member-form-footer"><p className="member-security-note">A associação a departamentos não está disponível para o seu papel.</p><button className="button-primary management-submit" type="submit">Guardar perfil</button></div>}
-              <p className="member-security-note">O último administrador ativo mantém sempre o acesso ao escritório.</p>
-            </form> : <div className="member-read-summary"><span>{roles.find((role) => role.code === member.role)?.name ?? member.role}</span><span>{departments.filter((department) => member.departmentIds.includes(department.id)).map((department) => department.name).join(' · ') || 'Sem departamento atribuído'}</span></div>}
-          </article>
-        ))}</div>
+        <MembersInteractiveList
+          members={members}
+          roles={roles}
+          departments={departments}
+          positions={positions}
+          canManage={canManage}
+          canManageRoles={canManageRoles}
+          canReadDepartments={canReadDepartments}
+          canReadPositions={canReadPositions}
+        />
       </section>
     </>
   )

@@ -20,6 +20,7 @@ export default async function LegalDocumentPage({ params, searchParams }: { para
     await tx.execute(sql`select set_config('app.tenant_id', ${tenantId}, true)`)
     const [document] = await tx.select({
       id: lawFirmDocuments.id,
+      officeReference: lawFirmDocuments.officeReference,
       title: lawFirmDocuments.title,
       content: lawFirmDocuments.content,
       folderName: lawFirmDocuments.folderName,
@@ -63,6 +64,7 @@ export default async function LegalDocumentPage({ params, searchParams }: { para
     return {
       document: {
         id: document.id,
+        officeReference: document.officeReference,
         title: document.title,
         content: document.content as unknown as LegalEditorJson,
         folderName: document.folderName,
@@ -77,5 +79,5 @@ export default async function LegalDocumentPage({ params, searchParams }: { para
   })
 
   if (!data) notFound()
-  return <LegalDocumentEditor document={data.document} versions={data.versions} canEdit={data.canEdit} result={result} />
+  return <LegalDocumentEditor document={data.document} versions={data.versions} firmName={context.workspace.firm?.name ?? 'Escritório Jurídico'} canEdit={data.canEdit} result={result} />
 }

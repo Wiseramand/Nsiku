@@ -117,6 +117,13 @@ export const lawFirmMemberProfiles = pgTable('law_firm_member_profiles', {
   userId: text('user_id').notNull(),
   positionId: uuid('position_id'),
   supervisorUserId: text('supervisor_user_id'),
+  patronoUserId: text('patrono_user_id'),
+  barCardNumber: text('bar_card_number'),
+  barCardIssuedAt: date('bar_card_issued_at', { mode: 'string' }),
+  internshipDurationMonths: integer('internship_duration_months').notNull().default(24),
+  internshipEvaluationStatus: text('internship_evaluation_status').notNull().default('in_progress'),
+  internshipEvaluationNotes: text('internship_evaluation_notes').notNull().default(''),
+  internshipEvaluatedAt: timestamp('internship_evaluated_at', { withTimezone: true }),
   status: text('status').notNull().default('active'),
   joinedAt: timestamp('joined_at', { withTimezone: true }).notNull().defaultNow(),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
@@ -325,6 +332,7 @@ export type LegalDocumentContent = {
 export const lawFirmDocuments = pgTable('law_firm_documents', {
   id: uuid('id').primaryKey().defaultRandom(),
   tenantId: uuid('tenant_id').notNull(),
+  officeReference: text('office_reference'),
   title: text('title').notNull(),
   content: jsonb('content').$type<LegalDocumentContent>().notNull(),
   ownerUserId: text('owner_user_id').notNull(),
@@ -337,6 +345,67 @@ export const lawFirmDocuments = pgTable('law_firm_documents', {
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   archivedAt: timestamp('archived_at', { withTimezone: true }),
+})
+
+export const lawFirmDocumentTemplates = pgTable('law_firm_document_templates', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  tenantId: uuid('tenant_id').notNull(),
+  title: text('title').notNull(),
+  category: text('category').notNull().default('Geral'),
+  description: text('description').notNull().default(''),
+  content: jsonb('content').$type<LegalDocumentContent>().notNull(),
+  createdBy: text('created_by').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+})
+
+export const lawFirmLegislationItems = pgTable('law_firm_legislation_items', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  tenantId: uuid('tenant_id').notNull(),
+  diplomaCode: text('diploma_code').notNull(),
+  title: text('title').notNull(),
+  areaOfLaw: text('area_of_law').notNull().default('Geral'),
+  summary: text('summary').notNull().default(''),
+  articlesText: text('articles_text').notNull().default(''),
+  sourceUrl: text('source_url'),
+  createdBy: text('created_by').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+})
+
+export const lawFirmTimeEntries = pgTable('law_firm_time_entries', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  tenantId: uuid('tenant_id').notNull(),
+  userId: text('user_id').notNull(),
+  clientId: uuid('client_id'),
+  caseId: uuid('case_id'),
+  description: text('description').notNull(),
+  workDate: date('work_date', { mode: 'string' }).notNull(),
+  durationMinutes: integer('duration_minutes').notNull(),
+  hourlyRate: numeric('hourly_rate', { precision: 18, scale: 2, mode: 'number' }).notNull().default(0),
+  billable: boolean('billable').notNull().default(true),
+  status: text('status').notNull().default('unbilled'),
+  invoiceId: uuid('invoice_id'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+})
+
+export const lawFirmCorrespondence = pgTable('law_firm_correspondence', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  tenantId: uuid('tenant_id').notNull(),
+  protocolNumber: text('protocol_number').notNull(),
+  direction: text('direction').notNull().default('outgoing'),
+  subject: text('subject').notNull(),
+  counterparty: text('counterparty').notNull(),
+  channel: text('channel').notNull().default('hand_delivered'),
+  externalReference: text('external_reference'),
+  clientId: uuid('client_id'),
+  caseId: uuid('case_id'),
+  recordedDate: date('recorded_date', { mode: 'string' }).notNull(),
+  status: text('status').notNull().default('registered'),
+  notes: text('notes').notNull().default(''),
+  createdBy: text('created_by').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 })
 
 export const lawFirmFinancialRecords = pgTable('law_firm_financial_records', {

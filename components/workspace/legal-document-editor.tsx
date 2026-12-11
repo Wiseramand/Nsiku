@@ -19,7 +19,7 @@ import { restoreDocumentVersion, saveDocument } from '@/app/workspace/documents/
 export type LegalEditorJson = ReturnType<NonNullable<ReturnType<typeof useEditor>>['getJSON']>
 type JSONContent = LegalEditorJson
 type VersionRecord = { id: string; versionNumber: number; title: string; createdAt: Date; authorName: string | null }
-type DocumentRecord = { id: string; title: string; content: JSONContent; folderName: string; status: string; clientName: string | null; caseLabel: string | null; isPrivate: boolean }
+type DocumentRecord = { id: string; officeReference?: string | null; title: string; content: JSONContent; folderName: string; status: string; clientName: string | null; caseLabel: string | null; isPrivate: boolean }
 
 const fontOptions = ['Arial', 'Calibri', 'Georgia', 'Times New Roman', 'Verdana']
 const sizeOptions = ['10px', '11px', '12px', '14px', '16px', '18px', '24px', '32px']
@@ -61,8 +61,9 @@ function ToolButton({ label, active, disabled, onClick, children }: { label: str
   return <button type="button" className={`editor-tool${active ? ' editor-tool--active' : ''}`} aria-label={label} title={label} aria-pressed={active} disabled={disabled} onMouseDown={(event) => event.preventDefault()} onClick={onClick}>{children}</button>
 }
 
-export function LegalDocumentEditor({ document, versions, canEdit, result }: { document: DocumentRecord; versions: VersionRecord[]; canEdit: boolean; result?: string }) {
+export function LegalDocumentEditor({ document, versions, firmName = 'Escritório Jurídico', canEdit, result }: { document: DocumentRecord; versions: VersionRecord[]; firmName?: string; canEdit: boolean; result?: string }) {
   const [title, setTitle] = useState(document.title)
+  const [showLetterhead, setShowLetterhead] = useState(true)
   const [saveState, setSaveState] = useState<'saved' | 'saving' | 'error'>('saved')
   const [wordCount, setWordCount] = useState(0)
   const [activeTemplate, setActiveTemplate] = useState('')
@@ -139,7 +140,7 @@ export function LegalDocumentEditor({ document, versions, canEdit, result }: { d
     {!canEdit && <p className="editor-readonly-note"><LockKeyhole aria-hidden="true" /> Acesso de leitura — não tem autorização para alterar este documento.</p>}
     <div className="editor-document-header">
       <div><label className="editor-title-label" htmlFor="document-title">TÍTULO DO DOCUMENTO</label><input id="document-title" className="editor-title-input" value={title} maxLength={180} readOnly={!canEdit} onChange={(event) => updateTitle(event.target.value)} /></div>
-      <div className="editor-context-pills"><span>{document.folderName}</span>{document.isPrivate && <span><LockKeyhole aria-hidden="true" /> Privado</span>}{document.caseLabel && <span>{document.caseLabel}</span>}{document.clientName && <span>{document.clientName}</span>}</div>
+      <div className="editor-context-pills">{document.officeReference && <span><strong>REF. {document.officeReference}</strong></span>}<span>{document.folderName}</span>{document.isPrivate && <span><LockKeyhole aria-hidden="true" /> Privado</span>}{document.caseLabel && <span>{document.caseLabel}</span>}{document.clientName && <span>{document.clientName}</span>}</div>
     </div>
     <div className="editor-toolbar" role="toolbar" aria-label="Formatação do documento">
       <select className="editor-select editor-font-select" aria-label="Família tipográfica" disabled={!canEdit} value={editor.getAttributes('textStyle').fontFamily ?? 'Georgia'} onChange={(event) => editor.chain().focus().setFontFamily(event.target.value).run()}>{fontOptions.map((font) => <option key={font} value={font}>{font}</option>)}</select>
@@ -165,6 +166,7 @@ export function LegalDocumentEditor({ document, versions, canEdit, result }: { d
       <span className="editor-toolbar-spacer" />
       <ToolButton label="Anular" disabled={!canEdit || !editor.can().undo()} onClick={() => editor.chain().focus().undo().run()}><Undo2 /></ToolButton>
       <ToolButton label="Refazer" disabled={!canEdit || !editor.can().redo()} onClick={() => editor.chain().focus().redo().run()}><Redo2 /></ToolButton>
+      <button type="button" className="editor-print-button" onClick={() => setShowLetterhead((prev) => !prev)}>{showLetterhead ? 'Ocultar timbrado' : 'Mostrar timbrado'}</button>
       <button type="button" className="editor-print-button" onClick={() => window.print()}><Printer /> Imprimir / PDF</button>
     </div>
     <div className="editor-template-row" aria-label="Modelos jurídicos">
@@ -176,8 +178,20 @@ export function LegalDocumentEditor({ document, versions, canEdit, result }: { d
     <div className="editor-paper-workspace">
       <div className="editor-ruler" aria-hidden="true"><span>0</span><span>2</span><span>4</span><span>6</span><span>8</span><span>10</span><span>12</span><span>14</span><span>16</span></div>
       <section className="editor-paper" aria-label="Página do documento A4">
+        {showLetterhead && (
+          <header style={{ borderBottom: '2px solid #1e293b', paddingBottom: '0.75rem', marginBottom: '1.25rem', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: '1rem' }}>
+            <div>
+              <strong style={{ fontSize: '1.05rem', letterSpacing: '0.04em', textTransform: 'uppercase', color: '#0f172a', display: 'block' }}>{firmName}</strong>
+              <small style={{ color: '#475569', letterSpacing: '0.06em', textTransform: 'uppercase', fontSize: '0.72rem' }}>Advocacia e Consultoria Jurídica</small>
+            </div>
+            <div style={{ textAlign: 'right', fontSize: '0.76rem', color: '#334155' }}>
+              {document.officeReference && <div><strong>Ref.:</strong> {document.officeReference}</div>}
+              {document.caseLabel && <div><strong>Processo:</strong> {document.caseLabel}</div>}
+            </div>
+          </header>
+        )}
         <EditorContent editor={editor} className="legal-rich-editor" />
-        <span className="editor-page-number">NSIKU · {document.status === 'draft' ? 'RASCUNHO' : document.status.toUpperCase()}</span>
+        <span className="editor-page-number">{firmName} · {document.officeReference ?? 'DOC'} · {document.status === 'draft' ? 'RASCUNHO' : document.status.toUpperCase()}</span>
       </section>
     </div>
     <footer className="editor-statusbar"><span>{wordCount} palavras</span><span>Formato A4 · Retrato</span><span>Zoom 100%</span></footer>

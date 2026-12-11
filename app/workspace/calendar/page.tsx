@@ -1,6 +1,7 @@
 import { and, asc, desc, eq, gte, sql } from 'drizzle-orm'
 import { notFound } from 'next/navigation'
 import { CalendarPanel } from '@/components/workspace/legal-panels'
+import { DeadlineCalculator } from '@/components/workspace/deadline-calculator'
 import { ManagementHeading } from '@/components/workspace/management-panels'
 import { WorkspaceShell } from '@/components/workspace/workspace-shell'
 import { db } from '@/lib/db'
@@ -64,6 +65,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   return <WorkspaceShell user={{ name: context.session.user.name, email: context.session.user.email }} firm={context.workspace.firm} permissions={context.permissions}>
     <div className="legal-page">
       <ManagementHeading eyebrow="AGENDA JURÍDICA" title="Prazos claros. Compromissos no momento certo." description="Organize audiências, reuniões, atendimentos e datas críticas do escritório." icon="building" />
+      <DeadlineCalculator cases={data.cases} canManage={context.permissions.includes('calendar.manage')} />
       <CalendarPanel events={data.events} cases={data.cases} clients={data.clients} members={data.members} result={result} canManage={context.permissions.includes('calendar.manage')} />
     </div>
   </WorkspaceShell>

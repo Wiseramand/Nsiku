@@ -1,5 +1,5 @@
-import { CalendarDays, Check, CircleAlert, FileText, Plus, ShieldCheck, UsersRound } from 'lucide-react'
-import { createCalendarEvent, createCase, createClient, updateCalendarEventStatus, updateCaseStatus, updateClient } from '@/app/workspace/legal/actions'
+import { CalendarDays, Check, CircleAlert, FileText, Plus, ShieldCheck, Trash2, UsersRound } from 'lucide-react'
+import { createCalendarEvent, createCase, createClient, deleteClient, updateCalendarEventStatus, updateCaseStatus, updateClient } from '@/app/workspace/legal/actions'
 
 export type ClientRecord = {
   id: string
@@ -62,11 +62,14 @@ const dateTime = (date: Date | null, includeTime = false) => date
   ? new Intl.DateTimeFormat('pt-AO', includeTime ? { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' } : { day: '2-digit', month: 'short', year: 'numeric' }).format(date)
   : 'Não definido'
 
+const clientStatusLabel: Record<string, string> = { active: 'ATIVO', inactive: 'INATIVO', suspended: 'SUSPENSO' }
 const caseStatus: Record<string, string> = { open: 'Em curso', on_hold: 'Suspenso', closed: 'Encerrado' }
 const eventType: Record<string, string> = { hearing: 'Audiência', meeting: 'Reunião', deadline: 'Prazo', appointment: 'Atendimento', reminder: 'Lembrete' }
 const resultCopy: Record<string, string> = {
   'client-created': 'Cliente registado no espaço do escritório.',
   'client-updated': 'Dados do cliente atualizados.',
+  'client-deleted': 'Cadastro do cliente excluído do escritório.',
+  'client-has-records': 'Não foi possível excluir: o cliente tem processos, documentos, eventos ou registos financeiros associados. Altere o estado para Inativo ou Suspenso.',
   'case-created': 'Processo aberto e associado à equipa responsável.',
   'case-updated': 'Estado do processo atualizado e registado na cronologia.',
   'event-created': 'Evento adicionado à agenda do escritório.',
@@ -80,7 +83,7 @@ const resultCopy: Record<string, string> = {
 
 export function LegalResult({ result }: { result?: string }) {
   if (!result || !resultCopy[result]) return null
-  const error = ['invalid', 'error', 'case-error', 'case-unavailable', 'event-error'].includes(result)
+  const error = ['invalid', 'error', 'client-has-records', 'case-error', 'case-unavailable', 'event-error'].includes(result)
   const Icon = error ? CircleAlert : Check
   return <p className={`management-result${error ? ' management-result--error' : ''}`} role="status"><Icon size={15} />{resultCopy[result]}</p>
 }
@@ -108,12 +111,12 @@ export function ClientsPanel({ clients, result, canManage }: { clients: ClientRe
         <div className="management-record-list">
           {!clients.length ? <p className="management-empty">Ainda não há clientes registados. Adicione o primeiro para abrir um processo.</p> : clients.map((client) => <article className="management-record legal-record" key={client.id}>
             {canManage ? <form action={updateClient} className="management-record-form"><input type="hidden" name="clientId" value={client.id} />
-              <div className="management-record-top"><strong>{client.fullName}</strong><span className={`management-status${client.status === 'inactive' ? ' management-status--inactive' : ''}`}>{client.status === 'active' ? 'ATIVO' : 'INATIVO'}</span></div>
+              <div className="management-record-top"><strong>{client.fullName}</strong><span className={`management-status${client.status !== 'active' ? ' management-status--inactive' : ''}`}>{clientStatusLabel[client.status] ?? client.status.toUpperCase()}</span></div>
               <div className="legal-form-grid"><label className="management-label">Nome<input className="management-input" name="fullName" defaultValue={client.fullName} maxLength={160} required /></label><label className="management-label">NIF<input className="management-input" name="nif" defaultValue={client.nif ?? ''} maxLength={40} /></label></div>
               <div className="legal-form-grid"><label className="management-label">E-mail<input className="management-input" type="email" name="email" defaultValue={client.email ?? ''} maxLength={254} /></label><label className="management-label">Telefone<input className="management-input" name="phone" defaultValue={client.phone ?? ''} maxLength={50} /></label></div>
               <label className="management-label">Notas<textarea className="management-input management-textarea" name="notes" defaultValue={client.notes} maxLength={1500} rows={2} /></label>
-              <div className="management-form-footer"><label className="management-label management-label--compact">Estado<select className="management-input" name="status" defaultValue={client.status}><option value="active">Ativo</option><option value="inactive">Inativo</option></select></label><button className="button-secondary" type="submit">Guardar alterações</button></div>
-            </form> : <div className="management-record-read"><div className="management-record-top"><strong>{client.fullName}</strong><span className={`management-status${client.status === 'inactive' ? ' management-status--inactive' : ''}`}>{client.status === 'active' ? 'ATIVO' : 'INATIVO'}</span></div><p>{client.clientType === 'company' ? 'Pessoa coletiva' : 'Pessoa singular'}{client.nif ? ` · NIF ${client.nif}` : ''}</p><p>{[client.email, client.phone].filter(Boolean).join(' · ') || 'Sem contactos registados.'}</p></div>}
+              <div className="management-form-footer"><label className="management-label management-label--compact">Estado<select className="management-input" name="status" defaultValue={client.status}><option value="active">Ativo</option><option value="inactive">Inativo</option><option value="suspended">Suspenso</option></select></label><div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}><button className="button-secondary" type="submit">Guardar alterações</button><button className="button-secondary" type="submit" formAction={deleteClient} formNoValidate title="Excluir cadastro do cliente"><Trash2 size={14} aria-hidden="true" /> Excluir</button></div></div>
+            </form> : <div className="management-record-read"><div className="management-record-top"><strong>{client.fullName}</strong><span className={`management-status${client.status !== 'active' ? ' management-status--inactive' : ''}`}>{clientStatusLabel[client.status] ?? client.status.toUpperCase()}</span></div><p>{client.clientType === 'company' ? 'Pessoa coletiva' : 'Pessoa singular'}{client.nif ? ` · NIF ${client.nif}` : ''}</p><p>{[client.email, client.phone].filter(Boolean).join(' · ') || 'Sem contactos registados.'}</p></div>}
           </article>)}
         </div>
       </section>

@@ -10,7 +10,11 @@ import {
   lawFirmCaseEvents,
   lawFirmCaseMembers,
   lawFirmCases,
+  lawFirmClientMessages,
+  lawFirmClientPortalAccess,
   lawFirmClients,
+  lawFirmDocuments,
+  lawFirmFinancialRecords,
   lawFirmMemberProfiles,
   lawFirmMemberships,
   user as userTable,
@@ -113,7 +117,7 @@ export async function updateClient(formData: FormData) {
   const phone = value(formData, 'phone', 50)
   const status = value(formData, 'status', 16)
   const notes = value(formData, 'notes', 1500)
-  if (!uuidPattern.test(id) || fullName.length < 2 || !['active', 'inactive'].includes(status) || (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) {
+  if (!uuidPattern.test(id) || fullName.length < 2 || !['active', 'inactive', 'suspended'].includes(status) || (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) {
     redirect('/workspace/clients?result=invalid')
   }
   try {
@@ -132,6 +136,48 @@ export async function updateClient(formData: FormData) {
   revalidatePath('/workspace/clients')
   revalidatePath('/workspace/cases')
   redirect('/workspace/clients?result=client-updated')
+}
+
+export async function deleteClient(formData: FormData) {
+  const context = await requireWorkspacePermission('clients.manage')
+  const id = value(formData, 'clientId', 36)
+  if (!uuidPattern.test(id)) {
+    redirect('/workspace/clients?result=invalid')
+  }
+  let outcome = 'client-deleted'
+  try {
+    await db.transaction(async (tx) => {
+      const tenantId = context.workspace.tenantId
+      await setTenantContext(tx, context.session.user.id, tenantId)
+      const [existing] = await tx.select({ id: lawFirmClients.id, fullName: lawFirmClients.fullName })
+        .from(lawFirmClients)
+        .where(and(eq(lawFirmClients.id, id), eq(lawFirmClients.tenantId, tenantId)))
+        .limit(1)
+      if (!existing) throw new Error('client-not-found')
+
+      const [[linkedCase], [linkedDoc], [linkedFinance], [linkedEvent]] = await Promise.all([
+        tx.select({ id: lawFirmCases.id }).from(lawFirmCases).where(and(eq(lawFirmCases.tenantId, tenantId), eq(lawFirmCases.clientId, id))).limit(1),
+        tx.select({ id: lawFirmDocuments.id }).from(lawFirmDocuments).where(and(eq(lawFirmDocuments.tenantId, tenantId), eq(lawFirmDocuments.clientId, id))).limit(1),
+        tx.select({ id: lawFirmFinancialRecords.id }).from(lawFirmFinancialRecords).where(and(eq(lawFirmFinancialRecords.tenantId, tenantId), eq(lawFirmFinancialRecords.clientId, id))).limit(1),
+        tx.select({ id: lawFirmCalendarEvents.id }).from(lawFirmCalendarEvents).where(and(eq(lawFirmCalendarEvents.tenantId, tenantId), eq(lawFirmCalendarEvents.clientId, id))).limit(1),
+      ])
+
+      if (linkedCase || linkedDoc || linkedFinance || linkedEvent) {
+        outcome = 'client-has-records'
+        return
+      }
+
+      await tx.delete(lawFirmClientMessages).where(and(eq(lawFirmClientMessages.tenantId, tenantId), eq(lawFirmClientMessages.clientId, id)))
+      await tx.delete(lawFirmClientPortalAccess).where(and(eq(lawFirmClientPortalAccess.tenantId, tenantId), eq(lawFirmClientPortalAccess.clientId, id)))
+      await tx.delete(lawFirmClients).where(and(eq(lawFirmClients.id, id), eq(lawFirmClients.tenantId, tenantId)))
+      await audit(tx, context, 'client.deleted', 'client', id, { fullName: existing.fullName })
+    })
+  } catch {
+    redirect('/workspace/clients?result=error')
+  }
+  revalidatePath('/workspace/clients')
+  revalidatePath('/workspace/cases')
+  redirect(`/workspace/clients?result=${outcome}`)
 }
 
 export async function createCase(formData: FormData) {

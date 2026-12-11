@@ -36,6 +36,12 @@ export default async function MembersPage({ searchParams }: { searchParams: Sear
         status: lawFirmMemberProfiles.status,
         positionId: lawFirmMemberProfiles.positionId,
         supervisorUserId: lawFirmMemberProfiles.supervisorUserId,
+        patronoUserId: lawFirmMemberProfiles.patronoUserId,
+        barCardNumber: lawFirmMemberProfiles.barCardNumber,
+        barCardIssuedAt: lawFirmMemberProfiles.barCardIssuedAt,
+        internshipDurationMonths: lawFirmMemberProfiles.internshipDurationMonths,
+        internshipEvaluationStatus: lawFirmMemberProfiles.internshipEvaluationStatus,
+        internshipEvaluationNotes: lawFirmMemberProfiles.internshipEvaluationNotes,
       })
       .from(lawFirmMemberships)
       .innerJoin(userTable, eq(userTable.id, lawFirmMemberships.userId))
@@ -57,7 +63,20 @@ export default async function MembersPage({ searchParams }: { searchParams: Sear
     return {
       members: members.map((member) => {
         const memberAssignments = assignments.filter((assignment) => assignment.userId === member.userId)
-        return { ...member, status: member.status ?? 'active', positionId: member.positionId ?? null, supervisorUserId: member.supervisorUserId ?? null, departmentIds: memberAssignments.map(({ departmentId }) => departmentId), primaryDepartmentId: memberAssignments.find(({ isPrimary }) => isPrimary)?.departmentId ?? null }
+        return {
+          ...member,
+          status: member.status ?? 'active',
+          positionId: member.positionId ?? null,
+          supervisorUserId: member.supervisorUserId ?? null,
+          patronoUserId: member.patronoUserId ?? null,
+          barCardNumber: member.barCardNumber ?? null,
+          barCardIssuedAt: member.barCardIssuedAt ?? null,
+          internshipDurationMonths: member.internshipDurationMonths ?? 24,
+          internshipEvaluationStatus: member.internshipEvaluationStatus ?? 'in_progress',
+          internshipEvaluationNotes: member.internshipEvaluationNotes ?? '',
+          departmentIds: memberAssignments.map(({ departmentId }) => departmentId),
+          primaryDepartmentId: memberAssignments.find(({ isPrimary }) => isPrimary)?.departmentId ?? null,
+        }
       }),
       roles,
       departments,

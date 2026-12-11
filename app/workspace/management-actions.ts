@@ -381,6 +381,13 @@ export async function updateMemberProfile(formData: FormData) {
   const roleCode = field(formData, 'roleCode', 64)
   const positionId = field(formData, 'positionId', 36)
   const supervisorUserId = field(formData, 'supervisorUserId', 255)
+  const patronoUserId = field(formData, 'patronoUserId', 255)
+  const barCardNumber = field(formData, 'barCardNumber', 60)
+  const barCardIssuedAt = field(formData, 'barCardIssuedAt', 10)
+  const durationRaw = Number.parseInt(field(formData, 'internshipDurationMonths', 4) || '24', 10)
+  const internshipDurationMonths = Number.isFinite(durationRaw) ? Math.min(60, Math.max(6, durationRaw)) : 24
+  const internshipEvaluationStatus = field(formData, 'internshipEvaluationStatus', 32) || 'in_progress'
+  const internshipEvaluationNotes = field(formData, 'internshipEvaluationNotes', 1000)
   const status = field(formData, 'status', 10)
   const canEditDepartments = context.permissions.includes('departments.read') && field(formData, 'departmentAssignmentsEditable', 1) === '1'
   const canEditPositions = context.permissions.includes('positions.read')
@@ -389,7 +396,13 @@ export async function updateMemberProfile(formData: FormData) {
   if (!userId || userId.length > 255 || !roleCode || !['active', 'inactive'].includes(status)) {
     redirect('/workspace/members?result=invalid')
   }
-  if ((positionId && !uuidPattern.test(positionId)) || departmentIds.some((id) => !uuidPattern.test(id)) || (primaryDepartmentId && !uuidPattern.test(primaryDepartmentId)) || (supervisorUserId && supervisorUserId === userId)) {
+  if ((positionId && !uuidPattern.test(positionId)) || departmentIds.some((id) => !uuidPattern.test(id)) || (primaryDepartmentId && !uuidPattern.test(primaryDepartmentId)) || (supervisorUserId && supervisorUserId === userId) || (patronoUserId && patronoUserId === userId)) {
+    redirect('/workspace/members?result=invalid')
+  }
+  if (barCardIssuedAt && !/^\d{4}-\d{2}-\d{2}$/.test(barCardIssuedAt)) {
+    redirect('/workspace/members?result=invalid')
+  }
+  if (!['in_progress', 'ready_for_evaluation', 'approved', 'extended'].includes(internshipEvaluationStatus)) {
     redirect('/workspace/members?result=invalid')
   }
   if (primaryDepartmentId && !departmentIds.includes(primaryDepartmentId)) redirect('/workspace/members?result=invalid')
@@ -443,6 +456,14 @@ export async function updateMemberProfile(formData: FormData) {
           .limit(1)
         if (!supervisor) throw new Error('invalid-supervisor')
       }
+      if (patronoUserId) {
+        const [patrono] = await tx
+          .select({ userId: lawFirmMemberships.userId })
+          .from(lawFirmMemberships)
+          .where(and(eq(lawFirmMemberships.tenantId, context.workspace.tenantId), eq(lawFirmMemberships.userId, patronoUserId)))
+          .limit(1)
+        if (!patrono) throw new Error('invalid-patrono')
+      }
 
       if ((target.role === 'firm_admin' && (roleCode !== 'firm_admin' || status === 'inactive')) || (roleCode === 'firm_admin' && target.role !== 'firm_admin')) {
         const [activeAdmins] = await tx
@@ -467,12 +488,38 @@ export async function updateMemberProfile(formData: FormData) {
         .update(lawFirmMemberships)
         .set({ role: roleCode })
         .where(and(eq(lawFirmMemberships.tenantId, context.workspace.tenantId), eq(lawFirmMemberships.userId, userId)))
+      const evaluatedAt = ['ready_for_evaluation', 'approved'].includes(internshipEvaluationStatus) ? new Date() : null
       await tx
         .insert(lawFirmMemberProfiles)
-        .values({ tenantId: context.workspace.tenantId, userId, positionId: effectivePositionId || null, supervisorUserId: supervisorUserId || null, status })
+        .values({
+          tenantId: context.workspace.tenantId,
+          userId,
+          positionId: effectivePositionId || null,
+          supervisorUserId: supervisorUserId || null,
+          patronoUserId: patronoUserId || null,
+          barCardNumber: barCardNumber || null,
+          barCardIssuedAt: barCardIssuedAt || null,
+          internshipDurationMonths,
+          internshipEvaluationStatus,
+          internshipEvaluationNotes,
+          internshipEvaluatedAt: evaluatedAt,
+          status,
+        })
         .onConflictDoUpdate({
           target: [lawFirmMemberProfiles.tenantId, lawFirmMemberProfiles.userId],
-          set: { positionId: effectivePositionId || null, supervisorUserId: supervisorUserId || null, status, updatedAt: new Date() },
+          set: {
+            positionId: effectivePositionId || null,
+            supervisorUserId: supervisorUserId || null,
+            patronoUserId: patronoUserId || null,
+            barCardNumber: barCardNumber || null,
+            barCardIssuedAt: barCardIssuedAt || null,
+            internshipDurationMonths,
+            internshipEvaluationStatus,
+            internshipEvaluationNotes,
+            internshipEvaluatedAt: evaluatedAt,
+            status,
+            updatedAt: new Date(),
+          },
         })
       if (canEditDepartments) {
         await tx

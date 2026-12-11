@@ -3,7 +3,8 @@ import { notFound } from 'next/navigation'
 import { DocumentsLibrary } from '@/components/workspace/documents-library'
 import { WorkspaceShell } from '@/components/workspace/workspace-shell'
 import { db } from '@/lib/db'
-import { lawFirmCases, lawFirmClients, lawFirmDocuments, user as userTable } from '@/lib/db/schema'
+import { lawFirmCases, lawFirmClients, lawFirmDocumentTemplates, lawFirmDocuments, user as userTable } from '@/lib/db/schema'
+import { builtInDocumentTemplates } from '@/lib/document-templates'
 import { requireWorkspacePermission } from '@/lib/workspace-context'
 
 export const metadata = { title: 'Documentos jurídicos | NSIKU' }
@@ -38,6 +39,7 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Pr
     const privateAccess = sql`(${lawFirmDocuments.isPrivate} = false OR ${lawFirmDocuments.ownerUserId} = ${userId} OR ${canManage})`
     const rows = await tx.select({
       id: lawFirmDocuments.id,
+      officeReference: lawFirmDocuments.officeReference,
       title: lawFirmDocuments.title,
       folderName: lawFirmDocuments.folderName,
       isPrivate: lawFirmDocuments.isPrivate,
@@ -68,11 +70,26 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Pr
           )`))
           .orderBy(asc(lawFirmCases.caseReference)).limit(200)
       : []
-    return { documents: rows, clients, cases: cases.map(({ id, reference, title }) => ({ id, label: `${reference} · ${title}` })) }
+    const customTemplates = await tx.select({
+      id: lawFirmDocumentTemplates.id,
+      title: lawFirmDocumentTemplates.title,
+      category: lawFirmDocumentTemplates.category,
+      description: lawFirmDocumentTemplates.description,
+    }).from(lawFirmDocumentTemplates)
+      .where(eq(lawFirmDocumentTemplates.tenantId, tenantId))
+      .orderBy(asc(lawFirmDocumentTemplates.category), asc(lawFirmDocumentTemplates.title))
+      .limit(100)
+
+    const templates = [
+      ...builtInDocumentTemplates.map(({ id, title, category, description }) => ({ id, title, category, description, isBuiltIn: true })),
+      ...customTemplates.map((tpl) => ({ ...tpl, isBuiltIn: false })),
+    ]
+
+    return { documents: rows, clients, cases: cases.map(({ id, reference, title }) => ({ id, label: `${reference} · ${title}` })), templates }
   })
 
   if (!context.workspace.firm) notFound()
   return <WorkspaceShell user={{ name: context.session.user.name, email: context.session.user.email }} firm={context.workspace.firm} permissions={context.permissions}>
-    <DocumentsLibrary documents={data.documents} clients={data.clients} cases={data.cases} canCreate={context.permissions.includes('documents.create')} result={result} />
+    <DocumentsLibrary documents={data.documents} clients={data.clients} cases={data.cases} templates={data.templates} canCreate={context.permissions.includes('documents.create')} canManage={canManage} result={result} />
   </WorkspaceShell>
 }

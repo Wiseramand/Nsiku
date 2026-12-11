@@ -2,17 +2,19 @@
 
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
-import { and, desc, eq, sql } from 'drizzle-orm'
+import { and, count, desc, eq, sql } from 'drizzle-orm'
 import { db } from '@/lib/db'
 import {
   lawFirmAuditLogs,
   lawFirmCaseMembers,
   lawFirmCases,
   lawFirmClients,
+  lawFirmDocumentTemplates,
   lawFirmDocumentVersions,
   lawFirmDocuments,
   type LegalDocumentContent,
 } from '@/lib/db/schema'
+import { applyTemplatePlaceholders, buildOfficeReference, builtInDocumentTemplates } from '@/lib/document-templates'
 import { setTenantContext } from '@/lib/tasks'
 import { requireWorkspacePermission } from '@/lib/workspace-context'
 
@@ -113,6 +115,7 @@ export async function createDocument(formData: FormData) {
   const folderName = field(formData, 'folderName', 80) || 'Geral'
   const clientId = field(formData, 'clientId', 36)
   const caseId = field(formData, 'caseId', 36)
+  const templateId = field(formData, 'templateId', 80)
   if (title.length < 2 || (clientId && !uuidPattern.test(clientId)) || (caseId && !uuidPattern.test(caseId))) redirect('/workspace/documents?result=invalid')
 
   let documentId = ''
@@ -121,23 +124,58 @@ export async function createDocument(formData: FormData) {
       const tenantId = context.workspace.tenantId
       const userId = context.session.user.id
       await setTenantContext(tx, userId, tenantId)
+      let clientInfo: { id: string; fullName: string; nif: string | null } | null = null
       if (clientId) {
-        const [client] = await tx.select({ id: lawFirmClients.id }).from(lawFirmClients).where(and(
+        const [client] = await tx.select({ id: lawFirmClients.id, fullName: lawFirmClients.fullName, nif: lawFirmClients.nif }).from(lawFirmClients).where(and(
           eq(lawFirmClients.id, clientId), eq(lawFirmClients.tenantId, tenantId),
         )).limit(1)
         if (!client) throw new Error('invalid-client')
+        clientInfo = client
       }
+      let caseInfo: { clientId: string; caseReference: string; title: string } | null = null
       if (caseId) {
         if (!(await canAccessCase(tx, context, caseId))) throw new Error('case-unavailable')
-        const [legalCase] = await tx.select({ clientId: lawFirmCases.clientId }).from(lawFirmCases).where(and(
+        const [legalCase] = await tx.select({ clientId: lawFirmCases.clientId, caseReference: lawFirmCases.caseReference, title: lawFirmCases.title }).from(lawFirmCases).where(and(
           eq(lawFirmCases.id, caseId), eq(lawFirmCases.tenantId, tenantId),
         )).limit(1)
         if (clientId && legalCase?.clientId !== clientId) throw new Error('case-client-mismatch')
+        caseInfo = legalCase ?? null
       }
+
+      const [{ totalDocs }] = await tx.select({ totalDocs: count() }).from(lawFirmDocuments).where(eq(lawFirmDocuments.tenantId, tenantId))
+      const firmSlug = context.workspace.firm?.slug ?? context.workspace.firm?.name ?? 'NSK'
+      const year = new Date().getFullYear()
+      let officeReference = buildOfficeReference(firmSlug, Number(totalDocs) + 1, year)
+      const [existingRef] = await tx.select({ id: lawFirmDocuments.id }).from(lawFirmDocuments).where(and(eq(lawFirmDocuments.tenantId, tenantId), eq(lawFirmDocuments.officeReference, officeReference))).limit(1)
+      if (existingRef) {
+        officeReference = `${officeReference}-${Date.now().toString().slice(-3)}`
+      }
+
+      let initialContent: LegalDocumentContent = starterContent
+      if (templateId) {
+        const builtIn = builtInDocumentTemplates.find((tpl) => tpl.id === templateId)
+        if (builtIn) {
+          initialContent = builtIn.content
+        } else if (uuidPattern.test(templateId)) {
+          const [customTpl] = await tx.select({ content: lawFirmDocumentTemplates.content }).from(lawFirmDocumentTemplates).where(and(eq(lawFirmDocumentTemplates.id, templateId), eq(lawFirmDocumentTemplates.tenantId, tenantId))).limit(1)
+          if (customTpl) initialContent = customTpl.content
+        }
+        initialContent = applyTemplatePlaceholders(initialContent, {
+          DOCUMENT_REF: officeReference,
+          DOCUMENT_DATE: new Intl.DateTimeFormat('pt-AO', { day: '2-digit', month: 'long', year: 'numeric' }).format(new Date()),
+          CLIENT_NAME: clientInfo?.fullName ?? '[Nome do Cliente]',
+          CLIENT_NIF: clientInfo?.nif ?? '[NIF]',
+          CASE_NUMBER: caseInfo ? `${caseInfo.caseReference} (${caseInfo.title})` : '[Referência do Processo]',
+          FIRM_NAME: context.workspace.firm?.name ?? 'Escritório',
+          LAWYER_NAME: context.session.user.name,
+        })
+      }
+
       const [document] = await tx.insert(lawFirmDocuments).values({
         tenantId,
+        officeReference,
         title,
-        content: starterContent,
+        content: initialContent,
         ownerUserId: userId,
         clientId: clientId || null,
         caseId: caseId || null,
@@ -150,16 +188,85 @@ export async function createDocument(formData: FormData) {
         documentId,
         versionNumber: 1,
         title,
-        content: starterContent,
+        content: initialContent,
         createdBy: userId,
       })
-      await audit(tx, context, 'document.created', document.id, { caseId: caseId || null, clientId: clientId || null })
+      await audit(tx, context, 'document.created', document.id, { officeReference, templateId: templateId || null, caseId: caseId || null, clientId: clientId || null })
     })
   } catch {
     redirect('/workspace/documents?result=save-error')
   }
   revalidatePath('/workspace/documents')
   redirect(`/workspace/editor/${documentId}`)
+}
+
+export async function createDocumentTemplate(formData: FormData) {
+  const context = await requireWorkspacePermission('documents.create')
+  const title = field(formData, 'title', 160).replace(/\s+/g, ' ')
+  const category = field(formData, 'category', 60) || 'Geral'
+  const description = field(formData, 'description', 400)
+  const bodyText = String(formData.get('bodyText') ?? '').trim().slice(0, 30_000)
+  if (title.length < 2 || bodyText.length < 5) {
+    redirect('/workspace/documents?result=invalid')
+  }
+
+  const paragraphs = bodyText.split(/\r?\n/).map((line) =>
+    line.trim()
+      ? { type: 'paragraph', content: [{ type: 'text', text: line }] }
+      : { type: 'paragraph' },
+  )
+  const content: LegalDocumentContent = {
+    type: 'doc',
+    content: [
+      { type: 'paragraph', content: [{ type: 'text', marks: [{ type: 'bold' }], text: 'Ref. Escritório: {{DOCUMENT_REF}}' }] },
+      { type: 'heading', attrs: { level: 1 }, content: [{ type: 'text', text: title.toUpperCase() }] },
+      ...paragraphs,
+    ],
+  }
+
+  try {
+    await db.transaction(async (tx) => {
+      const tenantId = context.workspace.tenantId
+      await setTenantContext(tx, context.session.user.id, tenantId)
+      const [tpl] = await tx.insert(lawFirmDocumentTemplates).values({
+        tenantId,
+        title,
+        category,
+        description,
+        content,
+        createdBy: context.session.user.id,
+      }).returning({ id: lawFirmDocumentTemplates.id })
+      await audit(tx, context, 'document.template.created', tpl.id, { title, category })
+    })
+  } catch {
+    redirect('/workspace/documents?result=save-error')
+  }
+
+  revalidatePath('/workspace/documents')
+  redirect('/workspace/documents?result=template-created')
+}
+
+export async function deleteDocumentTemplate(formData: FormData) {
+  const context = await requireWorkspacePermission('documents.manage')
+  const templateId = field(formData, 'templateId', 36)
+  if (!uuidPattern.test(templateId)) redirect('/workspace/documents?result=invalid')
+
+  try {
+    await db.transaction(async (tx) => {
+      const tenantId = context.workspace.tenantId
+      await setTenantContext(tx, context.session.user.id, tenantId)
+      await tx.delete(lawFirmDocumentTemplates).where(and(
+        eq(lawFirmDocumentTemplates.id, templateId),
+        eq(lawFirmDocumentTemplates.tenantId, tenantId),
+      ))
+      await audit(tx, context, 'document.template.deleted', templateId, {})
+    })
+  } catch {
+    redirect('/workspace/documents?result=save-error')
+  }
+
+  revalidatePath('/workspace/documents')
+  redirect('/workspace/documents?result=template-deleted')
 }
 
 export async function saveDocument(documentId: string, titleInput: string, contentInput: unknown) {

@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
-import { Banknote, Building2, BriefcaseBusiness, CalendarDays, ChevronDown, ClipboardList, FileText, GitBranch, LayoutDashboard, LogOut, Menu, ShieldCheck, UsersRound, X, MessageCircle, Sparkles, LifeBuoy, ListChecks } from 'lucide-react'
+import { Banknote, BarChart3, BookOpen, Building2, BriefcaseBusiness, CalendarDays, ChevronDown, ClipboardList, Clock, FileText, GitBranch, LayoutDashboard, LogOut, MailCheck, Menu, ShieldCheck, UsersRound, X, MessageCircle, Sparkles, LifeBuoy, ListChecks } from 'lucide-react'
 import { signOut } from '@/lib/auth-client'
 import { BrandMark } from '@/components/brand-mark'
 
@@ -29,10 +29,14 @@ export function WorkspaceShell({ user, firm, permissions = [], children }: Works
     { href: '/workspace/tasks/workflows', label: 'Fluxos de aprovação', permission: 'approvals.read', icon: GitBranch },
     { href: '/workspace/clients', label: 'Clientes', permission: 'clients.read', icon: UsersRound },
     { href: '/workspace/cases', label: 'Processos', permission: 'cases.read', icon: FileText },
+    { href: '/workspace/timesheet', label: 'Timesheet', permission: 'cases.read', icon: Clock },
     { href: '/workspace/calendar', label: 'Agenda jurídica', permission: 'calendar.read', icon: CalendarDays },
     { href: '/workspace/documents', label: 'Documentos', permission: 'documents.read', icon: FileText },
+    { href: '/workspace/correspondence', label: 'Protocolo', permission: 'documents.read', icon: MailCheck },
+    { href: '/workspace/legislation', label: 'Legislação', permission: 'documents.read', icon: BookOpen },
     { href: '/workspace/intelligence', label: 'NSIKU Intelligence', permission: 'documents.read', icon: Sparkles },
     { href: '/workspace/finance', label: 'Financeiro', permission: 'finance.read', icon: Banknote },
+    { href: '/workspace/reports', label: 'Relatórios', permission: 'dashboard.read', icon: BarChart3 },
     { href: '/workspace/portal', label: 'Portal do cliente', permission: 'clients.manage', icon: MessageCircle },
     { href: '/workspace/onboarding', label: 'Primeiros passos', permission: 'dashboard.read', icon: ListChecks },
     { href: '/workspace/support', label: 'Ajuda e suporte', permission: 'dashboard.read', icon: LifeBuoy },
