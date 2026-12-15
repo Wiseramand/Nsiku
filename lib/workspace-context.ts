@@ -81,6 +81,15 @@ export async function getWorkspaceContext() {
       ? []
       : defaultRoles.find(({ code }) => code === membership.role)?.permissionKeys.filter((key) => key === 'chat.read') ?? []
 
+    const [mentored] = await tx
+      .select({ id: lawFirmMemberProfiles.id })
+      .from(lawFirmMemberProfiles)
+      .where(and(
+        eq(lawFirmMemberProfiles.tenantId, membership.tenantId),
+        eq(lawFirmMemberProfiles.patronoUserId, session.user.id),
+      ))
+      .limit(1)
+
     return {
       firm: firm ? { ...firm, role: membership.role } : null,
       tenantId: membership.tenantId,
@@ -91,6 +100,7 @@ export async function getWorkspaceContext() {
         ...defaultDocumentPermissions,
         ...defaultFinancePermissions,
         ...defaultChatPermissions,
+        ...(mentored ? ['interns.mentor'] : []),
       ])],
     }
   })

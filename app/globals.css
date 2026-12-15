@@ -227,6 +227,9 @@ a { color: inherit; }
 .firm-switcher > svg { flex: 0 0 auto; color: #8d897f; }
 .nav-caption { padding: 0 10px; color: #827e74; font-size: 8px; font-weight: 600; letter-spacing: .16em; }
 .workspace-nav { display: flex; flex-direction: column; gap: 5px; margin-top: 12px; }
+.nav-group { display: flex; flex-direction: column; gap: 3px; }
+.nav-group + .nav-group { margin-top: 13px; }
+.nav-group-caption { padding: 0 10px; margin-bottom: 3px; color: #827e74; font-size: 8px; font-weight: 600; letter-spacing: .16em; }
 .nav-link { display: flex; min-height: 41px; align-items: center; gap: 12px; padding: 0 11px; border-radius: 4px; color: #aaa69d; font-size: 11px; text-decoration: none; }
 .nav-link--active { border-left: 2px solid var(--nsiku-gold); background: rgba(200,169,106,.1); color: #e6d5af; }
 .nav-link--static { color: #76736c; }
@@ -504,6 +507,16 @@ a { color: inherit; }
 .members-invite-fields { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 12px; }
 .members-invite-fields .input-wrap select { width: 100%; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--nsiku-ink); font-size: 12px; }
 .invite-role-hint { margin: -6px 0 0; padding: 9px 11px; border: 1px solid #eee9dd; border-radius: 3px; background: #faf8f1; color: #77704f; font-size: 9px; line-height: 1.6; }
+.invite-intern-fieldset { margin: 10px 0 0; padding: 12px 13px; border: 1px solid #eee9dd; border-radius: 4px; background: #faf8f1; }
+.invite-intern-fieldset legend { display: inline-flex; align-items: center; gap: 6px; padding: 0 6px; color: #77704f; font-size: 9px; font-weight: 600; letter-spacing: .04em; }
+.invite-intern-fieldset .invite-role-hint { margin: 0 0 10px; }
+.intern-summary { margin: 12px 0; padding: 12px 13px; border: 1px solid #ece8df; border-radius: 4px; background: #f8fafc; font-size: 10px; }
+.intern-summary-head { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; font-weight: 600; }
+.intern-summary-head span { display: inline-flex; align-items: center; gap: 6px; }
+.intern-progress { height: 6px; margin: 9px 0; border-radius: 3px; background: #e7e2d6; overflow: hidden; }
+.intern-progress span { display: block; height: 100%; background: var(--nsiku-gold, #c8a96a); }
+.intern-summary-meta { display: flex; flex-wrap: wrap; gap: 12px; color: #77704f; }
+.intern-summary-meta span { display: inline-flex; align-items: center; gap: 5px; }
 .invite-link-field { width: 100%; margin-top: 6px; padding: 8px 10px; border: 1px solid #e3dfd5; border-radius: 3px; background: #fffefa; color: #6d6a5e; font-family: monospace; font-size: 9px; }
 .pending-invites { min-width: 0; padding: 16px; border: 1px solid #eeeae1; border-radius: 4px; background: #faf9f5; }
 .pending-invites ul { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }

@@ -16,7 +16,8 @@ import {
   user as userTable,
 } from '@/lib/db/schema'
 import { permissionKeys } from '@/lib/permissions'
-import { requireWorkspacePermission } from '@/lib/workspace-context'
+import { maybePromoteIntern } from '@/lib/internships'
+import { getWorkspaceContext, requireWorkspacePermission } from '@/lib/workspace-context'
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 
@@ -384,6 +385,7 @@ export async function updateMemberProfile(formData: FormData) {
   const patronoUserId = field(formData, 'patronoUserId', 255)
   const barCardNumber = field(formData, 'barCardNumber', 60)
   const barCardIssuedAt = field(formData, 'barCardIssuedAt', 10)
+  const internshipStartedAt = field(formData, 'internshipStartedAt', 10)
   const durationRaw = Number.parseInt(field(formData, 'internshipDurationMonths', 4) || '24', 10)
   const internshipDurationMonths = Number.isFinite(durationRaw) ? Math.min(60, Math.max(6, durationRaw)) : 24
   const internshipEvaluationStatus = field(formData, 'internshipEvaluationStatus', 32) || 'in_progress'
@@ -400,6 +402,9 @@ export async function updateMemberProfile(formData: FormData) {
     redirect('/workspace/members?result=invalid')
   }
   if (barCardIssuedAt && !/^\d{4}-\d{2}-\d{2}$/.test(barCardIssuedAt)) {
+    redirect('/workspace/members?result=invalid')
+  }
+  if (internshipStartedAt && !/^\d{4}-\d{2}-\d{2}$/.test(internshipStartedAt)) {
     redirect('/workspace/members?result=invalid')
   }
   if (!['in_progress', 'ready_for_evaluation', 'approved', 'extended'].includes(internshipEvaluationStatus)) {
@@ -499,6 +504,7 @@ export async function updateMemberProfile(formData: FormData) {
           patronoUserId: patronoUserId || null,
           barCardNumber: barCardNumber || null,
           barCardIssuedAt: barCardIssuedAt || null,
+          internshipStartedAt: internshipStartedAt || null,
           internshipDurationMonths,
           internshipEvaluationStatus,
           internshipEvaluationNotes,
@@ -513,6 +519,7 @@ export async function updateMemberProfile(formData: FormData) {
             patronoUserId: patronoUserId || null,
             barCardNumber: barCardNumber || null,
             barCardIssuedAt: barCardIssuedAt || null,
+            internshipStartedAt: internshipStartedAt || null,
             internshipDurationMonths,
             internshipEvaluationStatus,
             internshipEvaluationNotes,
@@ -537,6 +544,8 @@ export async function updateMemberProfile(formData: FormData) {
         }
       }
       await audit(tx, context, 'member.profile.updated', 'member', null, { roleCode, status, departmentCount: canEditDepartments ? departmentIds.length : null })
+      const promoted = await maybePromoteIntern(tx, context.workspace.tenantId, userId, context.session.user.id)
+      if (promoted) result = 'member-promoted'
     })
   } catch {
     result = 'error'
@@ -545,4 +554,52 @@ export async function updateMemberProfile(formData: FormData) {
   revalidatePath('/workspace/members')
   revalidatePath('/workspace')
   redirect(`/workspace/members?result=${result}`)
+}
+
+export async function evaluateInternByPatrono(formData: FormData) {
+  const context = await getWorkspaceContext()
+  if (!context.session?.user) redirect('/sign-in')
+  if (!context.workspace || context.workspace.memberStatus !== 'active' || context.workspace.firm?.status !== 'active') redirect('/workspace')
+
+  const internUserId = field(formData, 'internUserId', 255)
+  const internshipEvaluationStatus = field(formData, 'internshipEvaluationStatus', 32)
+  const internshipEvaluationNotes = field(formData, 'internshipEvaluationNotes', 1000)
+  if (!internUserId || !['in_progress', 'ready_for_evaluation', 'approved', 'extended'].includes(internshipEvaluationStatus)) {
+    redirect('/workspace/my-interns?result=invalid')
+  }
+
+  let result = 'evaluation-saved'
+  try {
+    await db.transaction(async (tx) => {
+      await setTenantContext(tx, context.session!.user.id, context.workspace!.tenantId)
+      const [profile] = await tx
+        .select({ patronoUserId: lawFirmMemberProfiles.patronoUserId })
+        .from(lawFirmMemberProfiles)
+        .where(and(eq(lawFirmMemberProfiles.tenantId, context.workspace!.tenantId), eq(lawFirmMemberProfiles.userId, internUserId)))
+        .limit(1)
+      if (!profile || profile.patronoUserId !== context.session!.user.id) throw new Error('not-your-intern')
+
+      const evaluatedAt = ['ready_for_evaluation', 'approved'].includes(internshipEvaluationStatus) ? new Date() : null
+      await tx
+        .update(lawFirmMemberProfiles)
+        .set({ internshipEvaluationStatus, internshipEvaluationNotes, internshipEvaluatedAt: evaluatedAt, updatedAt: new Date() })
+        .where(and(eq(lawFirmMemberProfiles.tenantId, context.workspace!.tenantId), eq(lawFirmMemberProfiles.userId, internUserId)))
+      await tx.insert(lawFirmAuditLogs).values({
+        tenantId: context.workspace!.tenantId,
+        actorUserId: context.session!.user.id,
+        action: 'member.internship.evaluated',
+        entityType: 'member',
+        entityId: null,
+        details: { internUserId, internshipEvaluationStatus },
+      })
+      const promoted = await maybePromoteIntern(tx, context.workspace!.tenantId, internUserId, context.session!.user.id)
+      if (promoted) result = 'intern-promoted'
+    })
+  } catch {
+    result = 'error'
+  }
+
+  revalidatePath('/workspace/my-interns')
+  revalidatePath('/workspace/members')
+  redirect(`/workspace/my-interns?result=${result}`)
 }

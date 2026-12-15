@@ -213,4 +213,46 @@ describe.skipIf(!hasDb)('RLS flow policies (live database)', () => {
       client.release()
     }
   }, 30_000)
+
+  it('6. intern promotion updates the membership role and notifies under tenant context only', async () => {
+    const client = await pool.connect()
+    try {
+      await client.query('BEGIN')
+      await client.query(`SELECT set_config('app.tenant_id', $1, true)`, [firmA])
+      await client.query(`SELECT set_config('app.manage_members', 'on', true)`)
+      await client.query(`
+        INSERT INTO law_firm_memberships (tenant_id, user_id, role)
+        VALUES ($1, 'rls-intern-user', 'trainee_lawyer')
+      `, [firmA])
+      await client.query(`
+        INSERT INTO law_firm_member_profiles
+          (tenant_id, user_id, patrono_user_id, internship_started_at, internship_duration_months, internship_evaluation_status)
+        VALUES ($1, 'rls-intern-user', 'rls-patrono-user', (now() - interval '7 months')::date, 6, 'approved')
+      `, [firmA])
+
+      // Promoção: apenas contexto de tenant (sem manage_members), como faz a rotina.
+      await client.query(`SELECT set_config('app.manage_members', '', true)`)
+      const upd = await client.query(`
+        UPDATE law_firm_memberships SET role = 'associate_lawyer'
+        WHERE tenant_id = $1 AND user_id = 'rls-intern-user'
+        RETURNING role
+      `, [firmA])
+      expect(upd.rows[0].role).toBe('associate_lawyer')
+
+      await client.query(`
+        INSERT INTO law_firm_notifications (tenant_id, user_id, notification_type, title)
+        VALUES ($1, 'rls-intern-user', 'internship.promoted', 'Estágio concluído')
+      `, [firmA])
+      const note = await client.query(`SELECT title FROM law_firm_notifications WHERE user_id = 'rls-intern-user'`)
+      expect(note.rows.length).toBe(1)
+
+      // Sem tenant: a leitura do perfil fica fail-closed.
+      await client.query(`SELECT set_config('app.tenant_id', '', true)`)
+      const blind = await client.query(`SELECT user_id FROM law_firm_member_profiles WHERE user_id = 'rls-intern-user'`)
+      expect(blind.rows.length).toBe(0)
+      await client.query('ROLLBACK')
+    } finally {
+      client.release()
+    }
+  }, 30_000)
 })

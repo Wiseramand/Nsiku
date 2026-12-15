@@ -15,6 +15,7 @@ export type MemberItem = {
   patronoUserId: string | null
   barCardNumber: string | null
   barCardIssuedAt: string | null
+  internshipStartedAt: string | null
   internshipDurationMonths: number
   internshipEvaluationStatus: string
   internshipEvaluationNotes: string
@@ -190,7 +191,7 @@ export function MembersInteractiveList({
           filteredMembers.map((member) => {
             const intern = isInternMember(member, roles)
             const showInternSection = intern || Boolean(expandedInternIds[member.userId])
-            const progress = computeInternshipProgress(member.barCardIssuedAt, member.internshipDurationMonths)
+            const progress = computeInternshipProgress(member.internshipStartedAt ?? member.barCardIssuedAt, member.internshipDurationMonths)
             const patronoName = member.patronoUserId ? members.find((m) => m.userId === member.patronoUserId)?.name : null
 
             return (
@@ -226,7 +227,7 @@ export function MembersInteractiveList({
                           <span><Award size={13} style={{ display: 'inline', verticalAlign: 'middle' }} /> <strong>Transição prevista:</strong> {progress.transitionFormatted} ({progress.remainingLabel})</span>
                         </>
                       ) : (
-                        <span>Informe a data da cédula para calcular a transição para Advogado.</span>
+                        <span>Informe a data de início do estágio para calcular a transição para Advogado.</span>
                       )}
                     </div>
                   </div>
@@ -293,6 +294,10 @@ export function MembersInteractiveList({
                           <label className="management-label">
                             N.º da Cédula
                             <input className="management-input" name="barCardNumber" maxLength={60} defaultValue={member.barCardNumber ?? ''} placeholder="Ex.: OAA-EST-1234" />
+                          </label>
+                          <label className="management-label">
+                            Início do estágio
+                            <input className="management-input" type="date" name="internshipStartedAt" defaultValue={member.internshipStartedAt ?? ''} />
                           </label>
                           <label className="management-label">
                             Data em que recebeu a cédula

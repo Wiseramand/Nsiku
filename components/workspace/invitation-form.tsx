@@ -1,7 +1,7 @@
 'use client'
 
 import { useActionState, useState } from 'react'
-import { Mail, UserRound } from 'lucide-react'
+import { GraduationCap, Mail, UserRound } from 'lucide-react'
 import { createInvitation, type InvitationState } from '@/app/workspace/actions'
 import { CopyInviteLink } from '@/components/workspace/copy-invite-link'
 import { WhatsAppInviteLink } from '@/components/workspace/whatsapp-invite-link'
@@ -13,20 +13,23 @@ const roleHints: Record<string, string> = {
   administrative: 'Regista clientes e processos e trata de documentos. Sem acesso a finanças.',
   secretariat: 'Agenda, comunicações e apoio ao escritório. Sem gestão de equipa nem finanças.',
   associate_lawyer: 'Trabalha em processos, documentos e prazos. Sem finanças nem gestão da equipa.',
-  trainee_lawyer: 'Como o advogado associado, mas sob supervisão. Sem finanças.',
+  trainee_lawyer: 'Como o advogado associado, mas sob supervisão de um patrono. Sem finanças.',
   finance: 'Vê apenas faturas, honorários e pagamentos.',
 }
 
 export function InvitationForm({
   roles,
   firmName,
+  patronos,
 }: {
   roles: { code: string; name: string; description: string | null }[]
   firmName: string
+  patronos: { userId: string; name: string }[]
 }) {
   const [state, formAction, isPending] = useActionState(createInvitation, initialState)
   const [selectedRole, setSelectedRole] = useState(roles[0]?.code ?? '')
   const roleHint = roleHints[selectedRole] ?? roles.find((role) => role.code === selectedRole)?.description ?? ''
+  const isTrainee = selectedRole === 'trainee_lawyer'
 
   return (
     <form className="invitation-form" action={formAction}>
@@ -55,6 +58,35 @@ export function InvitationForm({
         </label>
       </div>
       {roleHint && <p className="invite-role-hint">{roleHint}</p>}
+      {isTrainee && (
+        <fieldset className="invite-intern-fieldset">
+          <legend><GraduationCap size={15} aria-hidden="true" /> Dados do estágio</legend>
+          <p className="invite-role-hint">O prazo conta a partir da data de início. Quando terminar e o patrono avaliar como &ldquo;Apto&rdquo;, o estagiário é promovido automaticamente a Advogado.</p>
+          <div className="members-invite-fields">
+            <label className="field-label" htmlFor="invite-intern-start">
+              Início do estágio
+              <span className="input-wrap"><input id="invite-intern-start" name="internshipStartedAt" type="date" /></span>
+            </label>
+            <label className="field-label" htmlFor="invite-intern-duration">
+              Duração (meses)
+              <span className="input-wrap"><input id="invite-intern-duration" name="internshipDurationMonths" type="number" min={6} max={60} defaultValue={24} /></span>
+            </label>
+            <label className="field-label" htmlFor="invite-intern-card">
+              N.º da cédula (opcional)
+              <span className="input-wrap"><input id="invite-intern-card" name="barCardNumber" type="text" maxLength={60} placeholder="Ex.: OAA-EST-1234" /></span>
+            </label>
+            <label className="field-label" htmlFor="invite-intern-patrono">
+              Patrono (advogado orientador)
+              <span className="input-wrap"><select id="invite-intern-patrono" name="patronoUserId" defaultValue="">
+                <option value="">Atribuir mais tarde</option>
+                {patronos.map((patrono) => (
+                  <option key={patrono.userId} value={patrono.userId}>{patrono.name}</option>
+                ))}
+              </select></span>
+            </label>
+          </div>
+        </fieldset>
+      )}
       {state.invites && state.invites.length > 0 && (
         <div className="pending-invites invite-results">
           <span className="management-card-kicker">LINKS PRONTOS A ENVIAR</span>

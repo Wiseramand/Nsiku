@@ -176,6 +176,16 @@ export async function createInvitation(
   if (invalid.length > 0) return { message: `E-mail inválido: ${invalid.join(', ')}` }
   if (blockedInviteRoles.has(role)) return { message: 'Esse papel não pode ser atribuído por convite.' }
 
+  const isTrainee = role === 'trainee_lawyer'
+  const internshipStartedAt = isTrainee ? String(formData.get('internshipStartedAt') ?? '').trim() : ''
+  const barCardNumber = isTrainee ? String(formData.get('barCardNumber') ?? '').trim().slice(0, 60) : ''
+  const patronoUserId = isTrainee ? String(formData.get('patronoUserId') ?? '').trim() : ''
+  const durationRaw = Number.parseInt(String(formData.get('internshipDurationMonths') ?? '24'), 10)
+  const internshipDurationMonths = isTrainee ? (Number.isFinite(durationRaw) ? Math.min(60, Math.max(6, durationRaw)) : 24) : null
+  if (internshipStartedAt && !/^\d{4}-\d{2}-\d{2}$/.test(internshipStartedAt)) {
+    return { message: 'Data de início do estágio inválida.' }
+  }
+
   const tenantId = context.workspace.tenantId
   const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
   const created: { email: string; token: string }[] = []
@@ -194,6 +204,15 @@ export async function createInvitation(
         .where(and(eq(lawFirmRoles.tenantId, tenantId), eq(lawFirmRoles.code, role)))
         .limit(1)
       if (!roleRow || blockedInviteRoles.has(roleRow.code)) throw new ActionError('Escolha um papel inicial da equipa.')
+
+      if (isTrainee && patronoUserId) {
+        const [patrono] = await tx
+          .select({ role: lawFirmMemberships.role })
+          .from(lawFirmMemberships)
+          .where(and(eq(lawFirmMemberships.tenantId, tenantId), eq(lawFirmMemberships.userId, patronoUserId)))
+          .limit(1)
+        if (!patrono || patrono.role === 'trainee_lawyer') throw new ActionError('Escolha um patrono que seja advogado do escritório.')
+      }
 
       const [subscription] = await tx
         .select({ userLimit: nsikuPlans.userLimit })
@@ -295,6 +314,10 @@ export async function createInvitation(
           token,
           invitedBy: context.session!.user.id,
           expiresAt,
+          internshipStartedAt: internshipStartedAt || null,
+          barCardNumber: barCardNumber || null,
+          patronoUserId: patronoUserId || null,
+          internshipDurationMonths,
         })
         created.push({ email, token })
         seatsUsed += 1
@@ -379,6 +402,10 @@ export async function acceptInvitation(
           email: lawFirmInvitations.email,
           role: lawFirmInvitations.role,
           expiresAt: lawFirmInvitations.expiresAt,
+          internshipStartedAt: lawFirmInvitations.internshipStartedAt,
+          barCardNumber: lawFirmInvitations.barCardNumber,
+          patronoUserId: lawFirmInvitations.patronoUserId,
+          internshipDurationMonths: lawFirmInvitations.internshipDurationMonths,
         })
         .from(lawFirmInvitations)
         .where(and(eq(lawFirmInvitations.token, token), eq(lawFirmInvitations.status, 'pending')))
@@ -422,6 +449,10 @@ export async function acceptInvitation(
         await tx.insert(lawFirmMemberProfiles).values({
           tenantId: invitation.tenantId,
           userId: session.user.id,
+          internshipStartedAt: invitation.internshipStartedAt ?? null,
+          barCardNumber: invitation.barCardNumber ?? null,
+          patronoUserId: invitation.patronoUserId ?? null,
+          internshipDurationMonths: invitation.internshipDurationMonths ?? 24,
         })
       }
 

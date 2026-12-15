@@ -46,6 +46,7 @@ const resultCopy: Record<string, string> = {
   'role-deleted': 'Papel removido.',
   saved: 'Permissões atualizadas.',
   'member-updated': 'Perfil da equipa atualizado.',
+  'member-promoted': 'Estágio concluído e avaliação aprovada — o membro foi promovido a Advogado associado.',
   'member-added': 'A conta foi associada ao escritório com o papel selecionado.',
   'member-unavailable': 'Não foi possível associar a conta. Confirme que o e-mail já está registado e que a pessoa ainda não pertence a este escritório.',
   'last-admin': 'O último administrador ativo não pode perder o acesso administrativo.',
@@ -272,7 +273,7 @@ export function MembersPanel({
       <section className="management-card" aria-labelledby="members-heading">
         <div className="management-card-heading"><div><span className="management-card-kicker">PESSOAS</span><h2 id="members-heading">Membros do escritório</h2></div><span className="management-count">{members.length.toString().padStart(2, '0')}</span></div>
         <p className="management-intro">Associe cada pessoa a um papel, cargo, supervisor e a um ou mais departamentos. As alterações são aplicadas no servidor.</p>
-        <p className="permission-notice"><UsersRound size={14} /> Associe contas já registadas na NSIKU. O envio de convites por e-mail requer a integração de correio, ainda não configurada.</p>
+        <p className="permission-notice"><UsersRound size={14} /> Convide por link (WhatsApp ou copiar) ou associe contas já registadas na NSIKU.</p>
         {canManage && canManageRoles && <form action={addExistingMember} className="management-form member-add-form">
           <div><span className="management-card-kicker">NOVO ACESSO</span><strong className="member-add-title">Adicionar membro registado</strong><p className="management-intro">A pessoa precisa de criar a própria conta antes de ser associada ao escritório.</p></div>
           <div className="member-field-grid"><label className="management-label">E-mail da conta<input className="management-input" type="email" name="email" required maxLength={254} autoComplete="email" placeholder="nome@escritorio.ao" /></label><label className="management-label">Papel inicial<select className="management-input" name="roleCode" required defaultValue=""><option value="" disabled>Selecionar papel</option>{roles.map((role) => <option key={role.id} value={role.code}>{role.name}</option>)}</select></label></div>

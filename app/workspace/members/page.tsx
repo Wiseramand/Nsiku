@@ -55,6 +55,7 @@ export default async function MembersPage({ searchParams }: { searchParams: Sear
         patronoUserId: lawFirmMemberProfiles.patronoUserId,
         barCardNumber: lawFirmMemberProfiles.barCardNumber,
         barCardIssuedAt: lawFirmMemberProfiles.barCardIssuedAt,
+        internshipStartedAt: lawFirmMemberProfiles.internshipStartedAt,
         internshipDurationMonths: lawFirmMemberProfiles.internshipDurationMonths,
         internshipEvaluationStatus: lawFirmMemberProfiles.internshipEvaluationStatus,
         internshipEvaluationNotes: lawFirmMemberProfiles.internshipEvaluationNotes,
@@ -104,6 +105,7 @@ export default async function MembersPage({ searchParams }: { searchParams: Sear
           patronoUserId: member.patronoUserId ?? null,
           barCardNumber: member.barCardNumber ?? null,
           barCardIssuedAt: member.barCardIssuedAt ?? null,
+          internshipStartedAt: member.internshipStartedAt ?? null,
           internshipDurationMonths: member.internshipDurationMonths ?? 24,
           internshipEvaluationStatus: member.internshipEvaluationStatus ?? 'in_progress',
           internshipEvaluationNotes: member.internshipEvaluationNotes ?? '',
@@ -124,7 +126,7 @@ export default async function MembersPage({ searchParams }: { searchParams: Sear
     {result && inviteNotices[result] && <p className={`management-result${result.endsWith('error') ? ' management-result--error' : ''}`} role="status">{inviteNotices[result]}</p>}
     {canManage && (
       <section className="management-card members-invite-card">
-        <InvitationForm roles={data.roles.filter((role) => role.code !== 'firm_admin' && role.code !== 'client').map(({ code, name, description }) => ({ code, name, description }))} firmName={context.workspace.firm.name} />
+        <InvitationForm roles={data.roles.filter((role) => role.code !== 'firm_admin' && role.code !== 'client').map(({ code, name, description }) => ({ code, name, description }))} firmName={context.workspace.firm.name} patronos={data.members.filter((member) => member.status === 'active' && member.role !== 'trainee_lawyer' && member.role !== 'client').map((member) => ({ userId: member.userId, name: member.name }))} />
         <PendingInvitations firmName={context.workspace.firm.name} invitations={data.invitations.map((invitation) => ({
           id: invitation.id,
           email: invitation.email,
