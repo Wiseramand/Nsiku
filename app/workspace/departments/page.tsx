@@ -33,7 +33,7 @@ export default async function DepartmentsPage({ searchParams }: { searchParams: 
   })
 
   if (!context.workspace.firm) notFound()
-  return <WorkspaceShell user={{ name: context.session.user.name, email: context.session.user.email }} firm={context.workspace.firm} permissions={context.permissions}>
+  return <WorkspaceShell user={{ id: context.session.user.id, name: context.session.user.name, email: context.session.user.email }} firm={context.workspace.firm} permissions={context.permissions}>
     <ManagementHeading eyebrow="ESTRUTURA DO ESCRITÓRIO" title="Organize a sua equipa." description="Configure departamentos e cargos profissionais para refletir a estrutura real da firma." icon="building" />
     <DepartmentPanel departments={departments} positions={positions} result={result} canManageDepartments={context.permissions.includes('departments.manage')} canReadPositions={canReadPositions} canManagePositions={context.permissions.includes('positions.manage')} />
   </WorkspaceShell>

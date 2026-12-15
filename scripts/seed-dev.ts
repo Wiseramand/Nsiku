@@ -1,20 +1,24 @@
 ﻿/**
- * seed-dev.ts â€” Script de seed para desenvolvimento local
+ * seed-dev.ts — Script de seed para desenvolvimento local
  *
  * Uso:
- *   npx tsx scripts/seed-dev.ts
+ *   pnpm seed dev@exemplo.ao
  *
  * O que faz:
  *   1. Insere os quatro planos NSIKU (Essencial, Profissional, Corporativo, Enterprise).
- *   2. Cria um contrato de serviÃ§o activo para DEV_EMAIL (variÃ¡vel de ambiente ou argumento).
+ *   2. Cria um contrato de serviço activo para DEV_EMAIL (variável de ambiente ou argumento).
  *   3. Instrui como promover uma conta a administrador da plataforma.
  *
- * PrÃ©-requisitos:
- *   - DATABASE_URL configurada em .env.local ou no ambiente.
- *   - Base de desenvolvimento isolada (nunca produÃ§Ã£o).
+ * Pré-requisitos:
+ *   - MIGRATION_DATABASE_URL (role administrativa) ou DATABASE_URL configurada em .env.local.
+ *     O seed precisa de acesso sem RLS para inserir planos e contratos; prefere
+ *     MIGRATION_DATABASE_URL, tal como as migrações.
+ *   - Base de desenvolvimento isolada (nunca produção).
  */
 
-import 'dotenv/config'
+import { config } from 'dotenv'
+config({ path: '.env.local' })
+config()
 import { neonConfig, Pool } from '@neondatabase/serverless'
 import { drizzle } from 'drizzle-orm/neon-serverless'
 import { and, eq, isNull, sql } from 'drizzle-orm'
@@ -22,22 +26,21 @@ import ws from 'ws'
 import {
   nsikuPlans,
   nsikuServiceContracts,
-  nsikuPlatformAdmins,
 } from '../lib/db/schema'
 
 neonConfig.webSocketConstructor = ws
 
-const url = process.env.DATABASE_URL
+const url = process.env.MIGRATION_DATABASE_URL ?? process.env.DATABASE_URL
 if (!url) {
-  console.error('âŒ  DATABASE_URL nÃ£o estÃ¡ definida. Configure .env.local antes de continuar.')
+  console.error('❌  MIGRATION_DATABASE_URL ou DATABASE_URL não está definida. Configure .env.local antes de continuar.')
   process.exit(1)
 }
 
 const devEmail = (process.argv[2] ?? process.env.DEV_EMAIL ?? '').trim().toLowerCase()
 if (!devEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(devEmail)) {
   console.error(
-    'âŒ  Indique o e-mail de desenvolvimento como argumento ou em DEV_EMAIL:\n' +
-    '    npx tsx scripts/seed-dev.ts dev@exemplo.ao',
+    '❌  Indique o e-mail de desenvolvimento como argumento ou em DEV_EMAIL:\n' +
+    '    pnpm seed dev@exemplo.ao',
   )
   process.exit(1)
 }
@@ -60,7 +63,7 @@ const plans: Array<{
   {
     id: 'essencial',
     name: 'Essencial',
-    description: 'Para advogados em prÃ¡tica individual e pequenos escritÃ³rios que precisam de organizaÃ§Ã£o rigorosa.',
+    description: 'Para advogados em prática individual e pequenos escritórios que precisam de organização rigorosa.',
     monthlyPriceKz: 45000,
     annualPriceKz: 486000,
     userLimit: 3,
@@ -72,7 +75,7 @@ const plans: Array<{
   {
     id: 'profissional',
     name: 'Profissional',
-    description: 'Para escritÃ³rios em crescimento que precisam de colaboraÃ§Ã£o avanÃ§ada e funcionalidades jurÃ­dicas completas.',
+    description: 'Para escritórios em crescimento que precisam de colaboração avançada e funcionalidades jurídicas completas.',
     monthlyPriceKz: 95000,
     annualPriceKz: 1026000,
     userLimit: 15,
@@ -84,7 +87,7 @@ const plans: Array<{
   {
     id: 'corporativo',
     name: 'Corporativo',
-    description: 'Para grandes escritÃ³rios com equipas multidisciplinares e necessidades avanÃ§adas de gestÃ£o.',
+    description: 'Para grandes escritórios com equipas multidisciplinares e necessidades avançadas de gestão.',
     monthlyPriceKz: 195000,
     annualPriceKz: 2106000,
     userLimit: null,
@@ -96,7 +99,7 @@ const plans: Array<{
   {
     id: 'enterprise',
     name: 'Enterprise',
-    description: 'Plano dedicado com condiÃ§Ãµes negociadas, SLA garantido e suporte prioritÃ¡rio.',
+    description: 'Plano dedicado com condições negociadas, SLA garantido e suporte prioritário.',
     monthlyPriceKz: null,
     annualPriceKz: null,
     userLimit: null,
@@ -108,12 +111,12 @@ const plans: Array<{
 ]
 
 async function main() {
-  console.log('ðŸŒ±  NSIKU â€” seed de desenvolvimento\n')
+  console.log('🌱  NSIKU — seed de desenvolvimento\n')
   console.log(`    Base: ${url!.replace(/:[^:@]+@/, ':***@')}`)
   console.log(`    E-mail de desenvolvimento: ${devEmail}\n`)
 
   // 1. Planos
-  console.log('â–¸ Inserindo planosâ€¦')
+  console.log('▸ Inserindo planos…')
   for (const plan of plans) {
     await db
       .insert(nsikuPlans)
@@ -133,11 +136,11 @@ async function main() {
           updatedAt: new Date(),
         },
       })
-    console.log(`  âœ“ ${plan.name}`)
+    console.log(`  ✓ ${plan.name}`)
   }
 
-  // 2. Contrato de serviÃ§o
-  console.log('\nâ–¸ Verificando contrato de serviÃ§oâ€¦')
+  // 2. Contrato de serviço
+  console.log('\n▸ Verificando contrato de serviço…')
   const [existingContract] = await db
     .select({ id: nsikuServiceContracts.id })
     .from(nsikuServiceContracts)
@@ -151,7 +154,7 @@ async function main() {
     .limit(1)
 
   if (existingContract) {
-    console.log(`  âœ“ JÃ¡ existe um contrato activo para ${devEmail} â€” nenhuma alteraÃ§Ã£o.`)
+    console.log(`  ✓ Já existe um contrato activo para ${devEmail} — nenhuma alteração.`)
   } else {
     await db.insert(nsikuServiceContracts).values({
       email: devEmail,
@@ -159,11 +162,11 @@ async function main() {
       status: 'active',
       activatedBy: 'seed-script',
     })
-    console.log(`  âœ“ Contrato Profissional criado para ${devEmail}`)
+    console.log(`  ✓ Contrato Profissional criado para ${devEmail}`)
   }
 
-  // 3. InstruÃ§Ãµes para admin da plataforma
-  console.log('\nâ–¸ Admin da plataforma')
+  // 3. Instruções para admin da plataforma
+  console.log('\n▸ Admin da plataforma')
   console.log('  Registe a conta primeiro em /sign-up, depois execute:')
   console.log()
   console.log('  -- Obter o id do utilizador:')
@@ -176,15 +179,15 @@ async function main() {
   console.log()
 
   await pool.end()
-  console.log('âœ…  Seed concluÃ­do.\n')
-  console.log('PrÃ³ximos passos:')
+  console.log('✅  Seed concluído.\n')
+  console.log('Próximos passos:')
   console.log('  1. pnpm dev')
   console.log('  2. Registe a conta em /sign-up com o e-mail acima')
-  console.log('  3. Entre em /workspace â€” verÃ¡ o formulÃ¡rio de criaÃ§Ã£o do escritÃ³rio')
+  console.log('  3. Entre em /workspace — verá o formulário de criação do escritório')
   console.log('  4. Execute as queries SQL acima para tornar a conta admin da plataforma')
 }
 
 main().catch((err) => {
-  console.error('âŒ  Erro no seed:', err)
+  console.error('❌  Erro no seed:', err)
   process.exit(1)
 })

@@ -119,13 +119,13 @@ export default async function MembersPage({ searchParams }: { searchParams: Sear
   })
 
   if (!context.workspace.firm) notFound()
-  return <WorkspaceShell user={{ name: context.session.user.name, email: context.session.user.email }} firm={context.workspace.firm} permissions={context.permissions}>
+  return <WorkspaceShell user={{ id: context.session.user.id, name: context.session.user.name, email: context.session.user.email }} firm={context.workspace.firm} permissions={context.permissions}>
     <ManagementHeading eyebrow="GESTÃO DA EQUIPA" title="Pessoas e responsabilidades." description="Convide pessoas para a lista de pessoal e associe papéis, departamentos e cargos ao trabalho de cada uma." icon="users" />
     {result && inviteNotices[result] && <p className={`management-result${result.endsWith('error') ? ' management-result--error' : ''}`} role="status">{inviteNotices[result]}</p>}
     {canManage && (
       <section className="management-card members-invite-card">
-        <InvitationForm roles={data.roles.filter((role) => role.code !== 'firm_admin' && role.code !== 'client').map(({ code, name }) => ({ code, name }))} />
-        <PendingInvitations invitations={data.invitations.map((invitation) => ({
+        <InvitationForm roles={data.roles.filter((role) => role.code !== 'firm_admin' && role.code !== 'client').map(({ code, name, description }) => ({ code, name, description }))} firmName={context.workspace.firm.name} />
+        <PendingInvitations firmName={context.workspace.firm.name} invitations={data.invitations.map((invitation) => ({
           id: invitation.id,
           email: invitation.email,
           roleName: data.roles.find((role) => role.code === invitation.role)?.name ?? defaultRoles.find((role) => role.code === invitation.role)?.name ?? invitation.role,

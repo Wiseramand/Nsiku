@@ -28,10 +28,13 @@ export default async function FirmsPage() {
     .orderBy(desc(lawFirms.createdAt))
     .limit(100)
 
-  const memberCounts = await db
-    .select({ firmId: lawFirmMemberships.tenantId, total: count() })
-    .from(lawFirmMemberships)
-    .groupBy(lawFirmMemberships.tenantId)
+  const memberCounts = await db.transaction(async (tx) => {
+    await tx.execute(sql`select set_config('app.platform_admin', 'on', true)`)
+    return tx
+      .select({ firmId: lawFirmMemberships.tenantId, total: count() })
+      .from(lawFirmMemberships)
+      .groupBy(lawFirmMemberships.tenantId)
+  })
 
   const memberMap = new Map(memberCounts.map(({ firmId, total }) => [firmId, total]))
 

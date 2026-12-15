@@ -89,7 +89,7 @@ export default async function ReportsPage() {
 
   if (!context.workspace.firm) notFound()
   return (
-    <WorkspaceShell user={{ name: context.session.user.name, email: context.session.user.email }} firm={context.workspace.firm} permissions={context.permissions}>
+    <WorkspaceShell user={{ id: context.session.user.id, name: context.session.user.name, email: context.session.user.email }} firm={context.workspace.firm} permissions={context.permissions}>
       <div className="legal-page">
         <ManagementHeading
           eyebrow="RELATÓRIOS EXECUTIVOS"

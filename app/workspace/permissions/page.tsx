@@ -41,7 +41,7 @@ export default async function PermissionsPage({ searchParams }: { searchParams: 
   })
 
   if (!context.workspace.firm) notFound()
-  return <WorkspaceShell user={{ name: context.session.user.name, email: context.session.user.email }} firm={context.workspace.firm} permissions={context.permissions}>
+  return <WorkspaceShell user={{ id: context.session.user.id, name: context.session.user.name, email: context.session.user.email }} firm={context.workspace.firm} permissions={context.permissions}>
     <ManagementHeading eyebrow="ACESSO E SEGURANÇA" title="Permissões claras. Dados protegidos." description="Atribua acessos específicos por papel, sempre dentro do perímetro do escritório." icon="permissions" />
     <PermissionsPanel roles={data.roles} selectedRole={data.selectedRole} granted={data.grants} result={result} canManage={context.permissions.includes('permissions.manage')} />
   </WorkspaceShell>

@@ -109,7 +109,7 @@ export default async function WorkspacePage() {
   }
 
   return (
-    <WorkspaceShell user={{ name: context.session.user.name, email: context.session.user.email }} firm={firm} permissions={context.permissions}>
+    <WorkspaceShell user={{ id: context.session.user.id, name: context.session.user.name, email: context.session.user.email }} firm={firm} permissions={context.permissions}>
       <div className="workspace-heading">
         <div><span className="eyebrow">VISÃO GERAL</span><h1>Bom dia, {context.session.user.name.split(' ')[0]}.</h1><p>O seu espaço jurídico está pronto para gerir relações, processos e prazos.</p></div>
         <span className="date-chip">LUANDA, ANGOLA</span>

@@ -467,6 +467,20 @@ export const lawFirmClientPortalAccess = pgTable('law_firm_client_portal_access'
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [unique().on(table.tenantId, table.clientId, table.userId)])
 
+export const lawFirmClientPortalInvites = pgTable('law_firm_client_portal_invites', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  tenantId: uuid('tenant_id').notNull(),
+  clientId: uuid('client_id').notNull(),
+  token: text('token').notNull().unique(),
+  status: text('status').notNull().default('pending'),
+  createdBy: text('created_by').notNull(),
+  acceptedBy: text('accepted_by'),
+  acceptedAt: timestamp('accepted_at', { withTimezone: true }),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+})
+
 export const lawFirmClientMessages = pgTable('law_firm_client_messages', {
   id: uuid('id').primaryKey().defaultRandom(),
   tenantId: uuid('tenant_id').notNull(),

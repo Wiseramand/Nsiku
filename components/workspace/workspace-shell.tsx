@@ -8,7 +8,7 @@ import { NotificationBell } from '@/components/workspace/notification-bell'
 import { BrandMark } from '@/components/brand-mark'
 
 type WorkspaceShellProps = {
-  user: { name: string; email: string }
+  user: { id: string; name: string; email: string }
   firm: { name: string; slug: string; status: string; role: string; id: string }
   permissions?: string[]
   children: React.ReactNode
@@ -68,7 +68,7 @@ export function WorkspaceShell({ user, firm, permissions = [], children }: Works
         </nav>
         <div className="sidebar-bottom"><div className="sidebar-security"><ShieldCheck size={17} /><span><strong>Espaço protegido</strong><small>Isolamento ativo</small></span></div><div className="user-summary"><span className="user-avatar">{user.name.slice(0, 1).toUpperCase()}</span><span className="user-summary-copy"><strong>{user.name}</strong><small>{user.email}</small></span><button className="signout-button" type="button" onClick={handleSignOut} disabled={signingOut} aria-label="Terminar sessão" title="Terminar sessão"><LogOut size={16} /></button></div></div>
       </aside>
-      <main className="workspace-main"><header className="workspace-topbar"><span>ESPAÇO <span className="gold-dot">/</span> {firm.name.toUpperCase()}</span><div style={{ display: 'flex', alignItems: 'center', gap: 16, marginLeft: 'auto' }}><NotificationBell tenantId={firm.id} userId={user.email} userName={user.name} /><span className="topbar-secure"><ShieldCheck size={15} /> SESSÃO SEGURA</span></div></header><div className="workspace-content">{children}</div></main>
+      <main className="workspace-main"><header className="workspace-topbar"><span>ESPAÇO <span className="gold-dot">/</span> {firm.name.toUpperCase()}</span><div style={{ display: 'flex', alignItems: 'center', gap: 16, marginLeft: 'auto' }}><NotificationBell tenantId={firm.id} userId={user.id} userName={user.name} /><span className="topbar-secure"><ShieldCheck size={15} /> SESSÃO SEGURA</span></div></header><div className="workspace-content">{children}</div></main>
     </div>
   )
 }

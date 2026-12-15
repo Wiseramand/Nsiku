@@ -6,9 +6,9 @@ import { useRouter } from 'next/navigation'
 import { ArrowRight, Eye, EyeOff, LockKeyhole, Mail, UserRound } from 'lucide-react'
 import { authClient } from '@/lib/auth-client'
 
-type AuthFormProps = { mode: 'sign-in' | 'sign-up'; redirectTo?: string }
+type AuthFormProps = { mode: 'sign-in' | 'sign-up'; redirectTo?: string; clientPortal?: boolean }
 
-export function AuthForm({ mode, redirectTo }: AuthFormProps) {
+export function AuthForm({ mode, redirectTo, clientPortal = false }: AuthFormProps) {
   const router = useRouter()
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
@@ -55,8 +55,8 @@ export function AuthForm({ mode, redirectTo }: AuthFormProps) {
         </label>
       )}
       <label className="field-label" htmlFor="email">
-        E-mail profissional
-        <span className="input-wrap"><Mail size={17} aria-hidden="true" /><input id="email" name="email" type="email" autoComplete="email" placeholder="nome@escritorio.ao" required maxLength={254} /></span>
+        {clientPortal ? 'O seu e-mail' : 'E-mail profissional'}
+        <span className="input-wrap"><Mail size={17} aria-hidden="true" /><input id="email" name="email" type="email" autoComplete="email" placeholder={clientPortal ? 'nome@exemplo.ao' : 'nome@escritorio.ao'} required maxLength={254} /></span>
       </label>
       <label className="field-label" htmlFor="password">
         Palavra-passe
@@ -64,13 +64,17 @@ export function AuthForm({ mode, redirectTo }: AuthFormProps) {
       </label>
       {message && <p className="form-message" role="alert">{message}</p>}
       <button className="button-primary auth-submit" type="submit" disabled={isSubmitting}>
-        {isSubmitting ? 'A processar…' : isSignUp ? 'Criar conta segura' : 'Entrar no espaço'}
+        {isSubmitting ? 'A processar…' : clientPortal ? 'Entrar no portal' : isSignUp ? 'Criar conta segura' : 'Entrar no espaço'}
         {!isSubmitting && <ArrowRight size={17} aria-hidden="true" />}
       </button>
-      <p className="auth-switch">
-        {isSignUp ? 'Já tem uma conta?' : 'Ainda não tem uma conta?'}{' '}
-        <Link href={isSignUp ? '/sign-in' : '/sign-up'}>{isSignUp ? 'Iniciar sessão' : 'Criar conta'}</Link>
-      </p>
+      {clientPortal ? (
+        <p className="auth-switch">O acesso ao portal é activado pelo seu escritório através de um link de convite.</p>
+      ) : (
+        <p className="auth-switch">
+          {isSignUp ? 'Já tem uma conta?' : 'Ainda não tem uma conta?'}{' '}
+          <Link href={isSignUp ? '/sign-in' : '/sign-up'}>{isSignUp ? 'Iniciar sessão' : 'Criar conta'}</Link>
+        </p>
+      )}
     </form>
   )
 }

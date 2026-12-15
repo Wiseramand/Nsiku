@@ -31,7 +31,7 @@ export default async function RolesPage({ searchParams }: { searchParams: Search
   })
 
   if (!context.workspace.firm) notFound()
-  return <WorkspaceShell user={{ name: context.session.user.name, email: context.session.user.email }} firm={context.workspace.firm} permissions={context.permissions}>
+  return <WorkspaceShell user={{ id: context.session.user.id, name: context.session.user.name, email: context.session.user.email }} firm={context.workspace.firm} permissions={context.permissions}>
     <ManagementHeading eyebrow="PAPÉIS PROFISSIONAIS" title="Acesso com responsabilidade." description="Use modelos de função ou crie papéis personalizados alinhados à organização do escritório." icon="roles" />
     <RolesPanel roles={roles} result={result} canManage={context.permissions.includes('roles.manage')} />
   </WorkspaceShell>

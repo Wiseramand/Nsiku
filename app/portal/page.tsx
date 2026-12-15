@@ -3,9 +3,10 @@ import { headers } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { auth } from '@/lib/auth'
 import { db } from '@/lib/db'
-import { lawFirmCases, lawFirmClientMessages, lawFirmClientPortalAccess, lawFirmClients, lawFirmDocuments, lawFirmFinancialRecords, lawFirms } from '@/lib/db/schema'
+import { lawFirmCases, lawFirmClientMessages, lawFirmClientPortalAccess, lawFirmClients, lawFirmDocuments, lawFirmFinancialRecords, lawFirmMemberships, lawFirms } from '@/lib/db/schema'
 import { setTenantContext } from '@/lib/tasks'
 import { sendClientPortalMessage } from '@/app/workspace/portal/actions'
+import { LeaveSessionButton } from '@/components/auth/leave-session-button'
 
 export const metadata = { title: 'Portal do cliente | NSIKU', description: 'Acompanhe processos, documentos partilhados, pagamentos e comunicações com o seu escritório jurídico.' }
 
@@ -21,7 +22,7 @@ const dateLabel = (date: Date | string | null) => date ? new Intl.DateTimeFormat
 
 export default async function ClientPortalPage({ searchParams }: { searchParams: Promise<{ result?: string }> }) {
   const session = await auth.api.getSession({ headers: await headers() })
-  if (!session?.user) redirect('/sign-in')
+  if (!session?.user) redirect('/portal/entrar')
   const { result } = await searchParams
   const data = await db.transaction(async (tx) => {
     await tx.execute(sql`select set_config('app.user_id', ${session.user.id}, true)`)
@@ -45,7 +46,30 @@ export default async function ClientPortalPage({ searchParams }: { searchParams:
       .from(lawFirmClientMessages).where(and(eq(lawFirmClientMessages.tenantId, access.tenantId), eq(lawFirmClientMessages.clientId, client.id))).orderBy(asc(lawFirmClientMessages.createdAt)).limit(100)
     return { firmName: firm?.name ?? 'NSIKU', clientName: client.name, cases, documents, records: records.filter((record) => ['invoice', 'payment'].includes(record.recordType)), messages }
   })
-  if (!data) redirect('/workspace')
+  if (!data) {
+    const [membership] = await db.transaction(async (tx) => {
+      await tx.execute(sql`select set_config('app.user_id', ${session.user.id}, true)`)
+      return tx.select({ id: lawFirmMemberships.id }).from(lawFirmMemberships).where(eq(lawFirmMemberships.userId, session.user.id)).limit(1)
+    })
+    if (membership) redirect('/workspace')
+    return (
+      <main className="portal-auth-page">
+        <header className="client-portal-topbar">
+          <a className="client-portal-brand" href="/portal"><span className="client-portal-mark" aria-hidden="true">NS</span><span>NSIKU<small>PORTAL DO CLIENTE</small></span></a>
+          <div className="client-portal-user"><span>ESPAÇO SEGURO</span><span>{session.user.email}</span></div>
+        </header>
+        <div className="portal-auth-body">
+          <section className="portal-auth-card">
+            <span className="eyebrow">PORTAL DO CLIENTE</span>
+            <h1>O seu acesso ainda não foi activado.</h1>
+            <p>Peça ao seu escritório o <strong>link de acesso ao portal</strong>. Quando o receber por WhatsApp ou e-mail, abra-o e escolha uma palavra-passe — o acesso fica pronto na hora.</p>
+            <LeaveSessionButton label="Entrar com outra conta" redirectTo="/portal/entrar" />
+          </section>
+        </div>
+        <footer className="client-portal-footer portal-auth-footer"><span>NSIKU · INFORMAÇÃO PROTEGIDA</span><span>Este portal apresenta apenas informação autorizada pelo seu escritório.</span></footer>
+      </main>
+    )
+  }
   const invoiceTotal = data.records.filter((record) => record.recordType === 'invoice' && record.status !== 'cancelled').reduce((total, record) => total + Number(record.amount), 0)
 
   return <main className="client-portal">

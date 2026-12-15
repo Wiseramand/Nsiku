@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
-import { and, eq, sql } from 'drizzle-orm'
+import { and, eq, inArray } from 'drizzle-orm'
 import { db } from '@/lib/db'
 import {
   lawFirmAuditLogs,
@@ -217,7 +217,7 @@ export async function createCase(formData: FormData) {
           eq(lawFirmMemberProfiles.userId, lawFirmMemberships.userId),
           eq(lawFirmMemberProfiles.status, 'active'),
         ))
-        .where(and(eq(lawFirmMemberships.tenantId, tenantId), sql`${lawFirmMemberships.userId} = ANY(${people})`))
+        .where(and(eq(lawFirmMemberships.tenantId, tenantId), inArray(lawFirmMemberships.userId, people)))
       if (activePeople.length !== people.length) throw new Error('invalid-collaborator')
 
       const [legalCase] = await tx.insert(lawFirmCases).values({

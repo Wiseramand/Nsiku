@@ -1,6 +1,7 @@
 'use server'
 
 import { randomUUID } from 'crypto'
+import { revalidatePath } from 'next/cache'
 import { headers } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { and, count, desc, eq, inArray, isNull, sql } from 'drizzle-orm'
@@ -21,7 +22,7 @@ import {
 import { defaultRoles } from '@/lib/permissions'
 import { getWorkspaceContext } from '@/lib/workspace-context'
 
-export type InvitationState = { message: string; inviteUrl?: string }
+export type InvitationState = { message: string; invites?: { email: string; url: string }[] }
 
 export type FirmSetupState = { message: string }
 
@@ -161,14 +162,24 @@ export async function createInvitation(
   }
   if (!context.permissions.includes('members.manage')) return { message: 'Não tem permissão para convidar pessoas para a equipa.' }
 
-  const email = String(formData.get('email') ?? '').trim().toLowerCase()
+  const emails = [...new Set(
+    String(formData.get('email') ?? '')
+      .toLowerCase()
+      .split(/[,;\s]+/)
+      .map((entry) => entry.trim())
+      .filter(Boolean),
+  )]
   const role = String(formData.get('role') ?? '').trim()
-  if (!emailPattern.test(email) || email.length > 254) return { message: 'Indique um e-mail válido.' }
+  if (emails.length === 0) return { message: 'Indique pelo menos um e-mail.' }
+  if (emails.length > 20) return { message: 'Convide no máximo 20 pessoas de uma vez.' }
+  const invalid = emails.filter((entry) => !emailPattern.test(entry) || entry.length > 254)
+  if (invalid.length > 0) return { message: `E-mail inválido: ${invalid.join(', ')}` }
   if (blockedInviteRoles.has(role)) return { message: 'Esse papel não pode ser atribuído por convite.' }
 
   const tenantId = context.workspace.tenantId
-  const token = randomUUID()
   const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
+  const created: { email: string; token: string }[] = []
+  const skipped: string[] = []
   let failure = ''
 
   try {
@@ -183,20 +194,6 @@ export async function createInvitation(
         .where(and(eq(lawFirmRoles.tenantId, tenantId), eq(lawFirmRoles.code, role)))
         .limit(1)
       if (!roleRow || blockedInviteRoles.has(roleRow.code)) throw new ActionError('Escolha um papel inicial da equipa.')
-
-      const [existingUser] = await tx
-        .select({ id: users.id })
-        .from(users)
-        .where(sql`lower(${users.email}) = ${email}`)
-        .limit(1)
-      if (existingUser) {
-        const [alreadyMember] = await tx
-          .select({ id: lawFirmMemberships.id })
-          .from(lawFirmMemberships)
-          .where(and(eq(lawFirmMemberships.tenantId, tenantId), eq(lawFirmMemberships.userId, existingUser.id)))
-          .limit(1)
-        if (alreadyMember) throw new ActionError('Esta pessoa já pertence ao escritório.')
-      }
 
       const [subscription] = await tx
         .select({ userLimit: nsikuPlans.userLimit })
@@ -218,28 +215,7 @@ export async function createInvitation(
         }
       }
 
-      await tx
-        .update(lawFirmInvitations)
-        .set({ status: 'expired', updatedAt: new Date() })
-        .where(and(
-          eq(lawFirmInvitations.tenantId, tenantId),
-          sql`lower(${lawFirmInvitations.email}) = ${email}`,
-          eq(lawFirmInvitations.status, 'pending'),
-          sql`${lawFirmInvitations.expiresAt} <= now()`,
-        ))
-
-      const [pending] = await tx
-        .select({ id: lawFirmInvitations.id })
-        .from(lawFirmInvitations)
-        .where(and(
-          eq(lawFirmInvitations.tenantId, tenantId),
-          sql`lower(${lawFirmInvitations.email}) = ${email}`,
-          eq(lawFirmInvitations.status, 'pending'),
-          sql`${lawFirmInvitations.expiresAt} > now()`,
-        ))
-        .limit(1)
-      if (pending) throw new ActionError('Já existe um convite pendente para este e-mail.')
-
+      let seatsUsed = 0
       if (userLimit !== null) {
         const [memberCount] = await tx
           .select({ total: count() })
@@ -260,29 +236,89 @@ export async function createInvitation(
             eq(lawFirmInvitations.status, 'pending'),
             sql`${lawFirmInvitations.expiresAt} > now()`,
           ))
-        if ((memberCount?.total ?? 0) + (inviteCount?.total ?? 0) >= userLimit) {
-          throw new ActionError('O plano do escritório não tem lugares livres. Os convites pendentes também ocupam um lugar.')
-        }
+        seatsUsed = (memberCount?.total ?? 0) + (inviteCount?.total ?? 0)
       }
 
-      await tx.insert(lawFirmInvitations).values({
-        tenantId,
-        email,
-        role,
-        token,
-        invitedBy: context.session!.user.id,
-        expiresAt,
-      })
+      for (const email of emails) {
+        const [existingUser] = await tx
+          .select({ id: users.id })
+          .from(users)
+          .where(sql`lower(${users.email}) = ${email}`)
+          .limit(1)
+        if (existingUser) {
+          const [alreadyMember] = await tx
+            .select({ id: lawFirmMemberships.id })
+            .from(lawFirmMemberships)
+            .where(and(eq(lawFirmMemberships.tenantId, tenantId), eq(lawFirmMemberships.userId, existingUser.id)))
+            .limit(1)
+          if (alreadyMember) {
+            skipped.push(`${email} (já pertence ao escritório)`)
+            continue
+          }
+        }
+
+        await tx
+          .update(lawFirmInvitations)
+          .set({ status: 'expired', updatedAt: new Date() })
+          .where(and(
+            eq(lawFirmInvitations.tenantId, tenantId),
+            sql`lower(${lawFirmInvitations.email}) = ${email}`,
+            eq(lawFirmInvitations.status, 'pending'),
+            sql`${lawFirmInvitations.expiresAt} <= now()`,
+          ))
+
+        const [pending] = await tx
+          .select({ id: lawFirmInvitations.id })
+          .from(lawFirmInvitations)
+          .where(and(
+            eq(lawFirmInvitations.tenantId, tenantId),
+            sql`lower(${lawFirmInvitations.email}) = ${email}`,
+            eq(lawFirmInvitations.status, 'pending'),
+            sql`${lawFirmInvitations.expiresAt} > now()`,
+          ))
+          .limit(1)
+        if (pending) {
+          skipped.push(`${email} (já tem convite pendente)`)
+          continue
+        }
+
+        if (userLimit !== null && seatsUsed >= userLimit) {
+          skipped.push(`${email} (sem lugares livres no plano)`)
+          continue
+        }
+
+        const token = randomUUID()
+        await tx.insert(lawFirmInvitations).values({
+          tenantId,
+          email,
+          role,
+          token,
+          invitedBy: context.session!.user.id,
+          expiresAt,
+        })
+        created.push({ email, token })
+        seatsUsed += 1
+      }
     })
   } catch (error) {
     failure = error instanceof ActionError
       ? error.message
-      : 'Não foi possível criar o convite. Já pode existir um convite pendente para este e-mail.'
+      : 'Não foi possível criar os convites. Tente novamente.'
   }
 
   if (failure) return { message: failure }
-  const inviteUrl = `${await appOrigin()}/convite/${token}`
-  return { message: 'Convite criado. Copie o link e envie-o à pessoa convidada. O link é válido durante 7 dias.', inviteUrl }
+  if (created.length === 0) {
+    return { message: skipped.length > 0 ? `Nenhum convite criado: ${skipped.join('; ')}.` : 'Não foi possível criar os convites.' }
+  }
+  const origin = await appOrigin()
+  const invites = created.map(({ email, token }) => ({ email, url: `${origin}/convite/${token}` }))
+  const parts = [
+    created.length === 1 ? 'Convite criado.' : `${created.length} convites criados.`,
+    'Envie cada link por WhatsApp ou copie-o. Cada link é válido durante 7 dias.',
+  ]
+  if (skipped.length > 0) parts.push(`Sem convite: ${skipped.join('; ')}.`)
+  revalidatePath('/workspace/members')
+  return { message: parts.join(' '), invites }
 }
 
 export async function revokeInvitation(formData: FormData) {
@@ -359,14 +395,8 @@ export async function acceptInvitation(
         .limit(1)
       if (!firm || firm.status !== 'active') throw new ActionError('Este escritório não está a aceitar acessos.')
 
-      await tx.execute(sql`select set_config('app.tenant_id', ${invitation.tenantId}, true)`)
-      const [roleRow] = await tx
-        .select({ code: lawFirmRoles.code })
-        .from(lawFirmRoles)
-        .where(and(eq(lawFirmRoles.tenantId, invitation.tenantId), eq(lawFirmRoles.code, invitation.role)))
-        .limit(1)
-      if (!roleRow) throw new ActionError('O papel deste convite já não existe. Peça um novo convite.')
-
+      // Ler as memberships ANTES de definir app.tenant_id: com tenant definido,
+      // a RLS só mostra o escritório actual e a verificação de outra firma falha.
       const memberships = await tx
         .select({ tenantId: lawFirmMemberships.tenantId })
         .from(lawFirmMemberships)
@@ -374,6 +404,14 @@ export async function acceptInvitation(
       const sameFirm = memberships.find((membership) => membership.tenantId === invitation.tenantId)
       const otherFirm = memberships.find((membership) => membership.tenantId !== invitation.tenantId)
       if (otherFirm) throw new ActionError('Esta conta já pertence a um escritório.')
+
+      await tx.execute(sql`select set_config('app.tenant_id', ${invitation.tenantId}, true)`)
+      const [roleRow] = await tx
+        .select({ code: lawFirmRoles.code })
+        .from(lawFirmRoles)
+        .where(and(eq(lawFirmRoles.tenantId, invitation.tenantId), eq(lawFirmRoles.code, invitation.role)))
+        .limit(1)
+      if (!roleRow) throw new ActionError('O papel deste convite já não existe. Peça um novo convite.')
 
       if (!sameFirm) {
         await tx.insert(lawFirmMemberships).values({

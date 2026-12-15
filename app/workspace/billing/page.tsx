@@ -53,7 +53,7 @@ export default async function BillingPage({
   ])
 
   return (
-    <WorkspaceShell user={{ name: context.session.user.name, email: context.session.user.email }} firm={firm} permissions={context.permissions}>
+    <WorkspaceShell user={{ id: context.session.user.id, name: context.session.user.name, email: context.session.user.email }} firm={firm} permissions={context.permissions}>
       <BillingCenter
         firmName={firm.name}
         plans={plans}

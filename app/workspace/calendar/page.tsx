@@ -62,7 +62,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
     return { cases: cases.map(({ id, reference, title }) => ({ id, reference, title })), clients, members, events }
   })
   if (!context.workspace.firm) notFound()
-  return <WorkspaceShell user={{ name: context.session.user.name, email: context.session.user.email }} firm={context.workspace.firm} permissions={context.permissions}>
+  return <WorkspaceShell user={{ id: context.session.user.id, name: context.session.user.name, email: context.session.user.email }} firm={context.workspace.firm} permissions={context.permissions}>
     <div className="legal-page">
       <ManagementHeading eyebrow="AGENDA JURÍDICA" title="Prazos claros. Compromissos no momento certo." description="Organize audiências, reuniões, atendimentos e datas críticas do escritório." icon="building" />
       <DeadlineCalculator cases={data.cases} canManage={context.permissions.includes('calendar.manage')} />

@@ -69,7 +69,7 @@ export default async function CasesPage({ searchParams }: { searchParams: Promis
     }
   })
   if (!context.workspace.firm) notFound()
-  return <WorkspaceShell user={{ name: context.session.user.name, email: context.session.user.email }} firm={context.workspace.firm} permissions={context.permissions}>
+  return <WorkspaceShell user={{ id: context.session.user.id, name: context.session.user.name, email: context.session.user.email }} firm={context.workspace.firm} permissions={context.permissions}>
     <div className="legal-page">
       <ManagementHeading eyebrow="GESTÃO JURÍDICA" title="Cada processo, com contexto e responsabilidade." description="Acompanhe clientes, equipa, estado processual, audiências, prazos e cronologia num espaço seguro." icon="building" />
       <CasesPanel cases={data.cases} clients={data.clients} members={data.members} result={result} canCreate={context.permissions.includes('cases.create')} />

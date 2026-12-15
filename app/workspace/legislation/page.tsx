@@ -39,7 +39,7 @@ export default async function LegislationPage({ searchParams }: { searchParams: 
   ]
 
   return (
-    <WorkspaceShell user={{ name: context.session.user.name, email: context.session.user.email }} firm={context.workspace.firm} permissions={context.permissions}>
+    <WorkspaceShell user={{ id: context.session.user.id, name: context.session.user.name, email: context.session.user.email }} firm={context.workspace.firm} permissions={context.permissions}>
       <LegislationSearch
         items={allItems}
         canCreate={context.permissions.includes('documents.create')}

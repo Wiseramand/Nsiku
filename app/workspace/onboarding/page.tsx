@@ -30,7 +30,7 @@ export default async function OnboardingPage({ searchParams }: { searchParams: P
   const percent = Math.round(completed.size / steps.length * 100)
   const canEdit = context.workspace.roleCode === 'firm_admin'
 
-  return <WorkspaceShell user={{ name: context.session.user.name, email: context.session.user.email }} firm={firm} permissions={context.permissions}>
+  return <WorkspaceShell user={{ id: context.session.user.id, name: context.session.user.name, email: context.session.user.email }} firm={firm} permissions={context.permissions}>
     <div className="workspace-heading"><div><span className="eyebrow">CONFIGURAÇÃO DO ESCRITÓRIO</span><h1>Primeiros passos.</h1><p>Prepare o espaço jurídico da sua equipa, com segurança e ao seu ritmo.</p></div><span className="date-chip">{percent}% CONCLUÍDO</span></div>
     {result === 'profile-saved' && <p className="support-notice" role="status">Perfil do escritório atualizado.</p>}
     {result === 'invalid' && <p className="support-notice support-notice--error" role="alert">Verifique o nome e o endereço de e-mail informado.</p>}

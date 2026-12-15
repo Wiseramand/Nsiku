@@ -21,7 +21,7 @@ export default async function NotificationsPage() {
   const unreadCount = allNotifications.filter(n => !n.readAt).length
 
   return (
-    <WorkspaceShell user={{ name: context.session.user.name, email: context.session.user.email }} firm={context.workspace.firm!} permissions={context.permissions}>
+    <WorkspaceShell user={{ id: context.session.user.id, name: context.session.user.name, email: context.session.user.email }} firm={context.workspace.firm!} permissions={context.permissions}>
       <div className="workspace-heading">
         <div>
           <span className="eyebrow">CENTRO DE NOTIFICAÇÕES</span>

@@ -33,7 +33,7 @@ export default async function FirmProfilePage({ searchParams }: { searchParams: 
 
   if (!context.workspace.firm || !firm) notFound()
   return (
-    <WorkspaceShell user={{ name: context.session.user.name, email: context.session.user.email }} firm={context.workspace.firm} permissions={context.permissions}>
+    <WorkspaceShell user={{ id: context.session.user.id, name: context.session.user.name, email: context.session.user.email }} firm={context.workspace.firm} permissions={context.permissions}>
       <FirmProfileForm firm={firm} canEdit={context.permissions.includes('members.manage')} result={result} />
     </WorkspaceShell>
   )

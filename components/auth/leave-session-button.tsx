@@ -3,7 +3,7 @@
 import { useRouter } from 'next/navigation'
 import { signOut } from '@/lib/auth-client'
 
-export function LeaveSessionButton({ label = 'Sair desta conta' }: { label?: string }) {
+export function LeaveSessionButton({ label = 'Sair desta conta', redirectTo = '/sign-in' }: { label?: string; redirectTo?: string }) {
   const router = useRouter()
 
   return (
@@ -12,7 +12,7 @@ export function LeaveSessionButton({ label = 'Sair desta conta' }: { label?: str
       type="button"
       onClick={async () => {
         await signOut()
-        router.push('/sign-in')
+        router.push(redirectTo)
         router.refresh()
       }}
     >

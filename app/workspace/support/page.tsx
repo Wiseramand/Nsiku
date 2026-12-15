@@ -40,7 +40,7 @@ export default async function SupportPage({ searchParams }: { searchParams: Prom
     'ticket-unavailable': 'Este pedido já não está disponível para resposta.',
   }
 
-  return <WorkspaceShell user={{ name: context.session.user.name, email: context.session.user.email }} firm={firm} permissions={context.permissions}>
+  return <WorkspaceShell user={{ id: context.session.user.id, name: context.session.user.name, email: context.session.user.email }} firm={firm} permissions={context.permissions}>
     <div className="workspace-heading"><div><span className="eyebrow">AJUDA E ACOMPANHAMENTO</span><h1>Estamos aqui para ajudar.</h1><p>Encontre orientação ou fale com a equipa NSIKU em segurança.</p></div><span className="date-chip">SUPORTE DO ESCRITÓRIO</span></div>
     {result && resultMessages[result] && <p className={`support-notice${result === 'invalid' || result === 'ticket-unavailable' ? ' support-notice--error' : ''}`} role={result === 'invalid' ? 'alert' : 'status'}>{resultMessages[result]}</p>}
     <div className="support-layout">
