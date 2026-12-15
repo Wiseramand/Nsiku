@@ -1,9 +1,9 @@
 import { del, put } from '@vercel/blob'
 import { and, eq } from 'drizzle-orm'
 import { type NextRequest, NextResponse } from 'next/server'
-import { db } from '@/lib/db'
+import { withTenantContextSafe, BadRequestError, ForbiddenError } from '@/lib/db/tenant-context'
 import { lawFirmTaskAttachments } from '@/lib/db/schema'
-import { auditTaskAction, canUpdateTask, getTaskForUser, getTaskParticipants, notifyUsers, setTenantContext, type TaskContext } from '@/lib/tasks'
+import { auditTaskAction, canUpdateTask, getTaskForUser, getTaskParticipants, notifyUsers, type TaskContext } from '@/lib/tasks'
 import { getWorkspaceContext } from '@/lib/workspace-context'
 
 const MAX_UPLOAD_BYTES = 15 * 1024 * 1024
@@ -64,14 +64,23 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const userId = workspace.session.user.id
   const tenantId = workspace.workspace.tenantId
   const taskContext: TaskContext = { session: { user: { id: userId } }, workspace: { tenantId }, permissions: workspace.permissions }
+  const ipAddress = request.headers.get('x-forwarded-for') ?? 'unknown'
+  const userAgent = request.headers.get('user-agent') ?? 'unknown'
+
   let taskAvailable = false
   try {
-    taskAvailable = await db.transaction(async (tx) => {
-      await setTenantContext(tx, userId, tenantId)
-      const task = await getTaskForUser(tx, taskContext, taskId)
-      return Boolean(task && (await canUpdateTask(tx, taskContext, task)))
-    })
-  } catch {
+    taskAvailable = await withTenantContextSafe(
+      tenantId,
+      userId,
+      { ipAddress, userAgent },
+      async (tx) => {
+        const task = await getTaskForUser(tx, taskContext, taskId)
+        return Boolean(task && (await canUpdateTask(tx, taskContext, task)))
+      },
+    )
+  } catch (err) {
+    if (err instanceof ForbiddenError) return NextResponse.json({ error: err.message }, { status: 403 })
+    if (err instanceof BadRequestError) return NextResponse.json({ error: err.message }, { status: 400 })
     return NextResponse.json({ error: 'Não foi possível validar o acesso à tarefa.' }, { status: 500 })
   }
   if (!taskAvailable) return NextResponse.json({ error: 'Tarefa não encontrada ou sem acesso.' }, { status: 404 })
@@ -88,30 +97,34 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   }
 
   try {
-    await db.transaction(async (tx) => {
-      await setTenantContext(tx, userId, tenantId)
-      const task = await getTaskForUser(tx, taskContext, taskId)
-      if (!task || !(await canUpdateTask(tx, taskContext, task))) throw new Error('task-unavailable')
-      await tx.insert(lawFirmTaskAttachments).values({
-        tenantId,
-        taskId,
-        uploadedBy: userId,
-        fileName,
-        blobPath: uploadedBlob.pathname,
-        contentType,
-        sizeBytes: file.size,
-      })
-      await notifyUsers(tx, {
-        tenantId,
-        taskId,
-        userIds: await getTaskParticipants(tx, tenantId, task),
-        type: 'task.attachment',
-        title: 'Novo anexo numa tarefa',
-        body: fileName,
-        excludeUserId: userId,
-      })
-      await auditTaskAction(tx, taskContext, 'task.attachment.uploaded', 'task', taskId, { fileName, sizeBytes: file.size, contentType })
-    })
+    await withTenantContextSafe(
+      tenantId,
+      userId,
+      { ipAddress, userAgent },
+      async (tx) => {
+        const task = await getTaskForUser(tx, taskContext, taskId)
+        if (!task || !(await canUpdateTask(tx, taskContext, task))) throw new Error('task-unavailable')
+        await tx.insert(lawFirmTaskAttachments).values({
+          tenantId,
+          taskId,
+          uploadedBy: userId,
+          fileName,
+          blobPath: uploadedBlob.pathname,
+          contentType,
+          sizeBytes: file.size,
+        })
+        await notifyUsers(tx, {
+          tenantId,
+          taskId,
+          userIds: await getTaskParticipants(tx, tenantId, task),
+          type: 'task.attachment',
+          title: 'Novo anexo numa tarefa',
+          body: fileName,
+          excludeUserId: userId,
+        })
+        await auditTaskAction(tx, taskContext, 'task.attachment.uploaded', 'task', taskId, { fileName, sizeBytes: file.size, contentType })
+      },
+    )
     return NextResponse.json({ success: true })
   } catch {
     await del(uploadedBlob.url).catch(() => undefined)

@@ -648,3 +648,30 @@ export const lawFirmChatMessages = pgTable('law_firm_chat_messages', {
   body: text('body').notNull(),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 })
+
+export const lawFirmInvitations = pgTable('law_firm_invitations', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  tenantId: uuid('tenant_id').notNull(),
+  email: text('email').notNull(),
+  role: text('role').notNull().default('associate_lawyer'),
+  token: text('token').notNull().unique(),
+  status: text('status').notNull().default('pending'),
+  invitedBy: text('invited_by').notNull(),
+  acceptedBy: text('accepted_by'),
+  acceptedAt: timestamp('accepted_at', { withTimezone: true }),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+})
+
+export const nsikuServiceContracts = pgTable('nsiku_service_contracts', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  email: text('email').notNull(),
+  planId: text('plan_id').notNull(),
+  status: text('status').notNull().default('active'),
+  firmId: uuid('firm_id'),
+  activatedBy: text('activated_by').notNull(),
+  consumedAt: timestamp('consumed_at', { withTimezone: true }),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+})

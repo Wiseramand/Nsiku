@@ -1,0 +1,5 @@
+-- 0010_firm_invitations.sql
+-- Nota: a tabela law_firm_invitations é criada com políticas RLS completas
+-- na migração 0011_service_contracts.sql. Este ficheiro mantém apenas
+-- documentação de propósito; a criação estrutural fica a cargo da 0011.
+-- Não criar a tabela aqui para evitar duplicação e garantir RLS consistente.

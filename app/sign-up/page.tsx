@@ -24,9 +24,9 @@ export default async function SignUpPage() {
       <section className="auth-panel">
         <div className="auth-panel-brand"><BrandMark compact /></div>
         <div className="auth-card">
-          <div className="auth-heading"><span className="eyebrow">COMECE COM SEGURANÇA</span><h2>Criar a sua conta</h2><p>Registe-se para configurar o espaço do seu escritório.</p></div>
+          <div className="auth-heading"><span className="eyebrow">COMECE COM SEGURANÇA</span><h2>Criar a sua conta</h2><p>Registe o e-mail do contrato da NSIKU. Quem entra na equipa usa o link de convite do administrador.</p></div>
           <AuthForm mode="sign-up" />
-          <p className="auth-legal">A sua conta pessoal é protegida. Os dados do escritório ficam num espaço isolado.</p>
+          <p className="auth-legal">A conta pessoal é protegida. O escritório só é criado por quem tem um contrato activo, e a equipa entra por convite.</p>
         </div>
         <footer className="auth-panel-footer"><span>© 2026 NSIKU</span><span>PLATAFORMA JURÍDICA SEGURA</span></footer>
       </section>

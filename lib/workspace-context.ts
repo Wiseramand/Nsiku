@@ -101,8 +101,12 @@ export async function getWorkspaceContext() {
 export async function requireWorkspacePermission(permission: string) {
   const context = await getWorkspaceContext()
   if (!context.session?.user) redirect('/sign-in')
+  // Utilizador sem workspace: redireciona para /workspace onde verá a mensagem adequada
   if (!context.workspace) redirect('/workspace')
+  // Firma inactiva ou membro suspenso: 404 — não revelamos se a firma existe
   if (context.workspace.memberStatus !== 'active' || context.workspace.firm?.status !== 'active') notFound()
+  if (!context.workspace.firm) notFound()
+  // Permissão em falta: 404 — não revelamos que a rota existe
   if (!context.permissions.includes(permission)) notFound()
   return { ...context, session: context.session, workspace: context.workspace }
 }

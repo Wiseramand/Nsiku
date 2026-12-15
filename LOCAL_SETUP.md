@@ -1,75 +1,127 @@
 # Executar o NSIKU localmente
 
-## O que já existe no projeto
+## O que existe no projecto
 
-- **Site público:** `/`.
-- **Autenticação:** `/sign-in` e `/sign-up`.
-- **Administrador da plataforma SaaS:** `/platform-admin` e `/platform-admin/support`. O acesso depende de uma entrada ativa em `nsiku_platform_admins`; criar uma conta normal não concede esse privilégio.
-- **Administrador e equipa do escritório:** `/workspace`, com permissões verificadas no servidor.
-- **Papéis do escritório:** administrador, sócio-gerente, administrativo, secretariado, advogado associado, advogado estagiário e financeiro. As permissões vêm do RBAC do escritório.
-- **Cliente:** `/portal`, após o escritório ativar o acesso para uma conta verificada; é diferente do painel interno `/workspace/portal`, usado para gerir acessos e partilhas.
+| Área | Rota |
+|---|---|
+| Site público | `/` |
+| Autenticação | `/sign-in`, `/sign-up` |
+| Convite de equipa | `/convite/[token]` |
+| Materiais comerciais | `/materiais-comerciais` |
+| Administração SaaS | `/platform-admin`, `/platform-admin/support` |
+| Espaço de trabalho | `/workspace` e sub-rotas (20+) |
+| Portal do cliente | `/portal` |
 
-As áreas existentes incluem tarefas/aprovações, clientes/processos, agenda, documentos/editor jurídico, financeiro, chat, suporte, faturação e onboarding. A visibilidade na navegação não substitui as verificações de autorização no servidor.
+O acesso a `/platform-admin` exige uma entrada activa em `nsiku_platform_admins`. O acesso ao `/workspace` exige associação a um escritório; o acesso ao portal exige activação pelo escritório. A visibilidade na navegação não substitui as verificações de autorização no servidor.
 
 ## Requisitos
 
-- Node.js 22 LTS ou superior (o projeto foi verificado com Node 24).
-- Corepack e pnpm `12.3.4` (versão indicada no `package.json`).
-- Git.
-- Uma base PostgreSQL de **desenvolvimento**, isolada da produção. O projeto usa Neon/PostgreSQL, Better Auth e Drizzle.
+- Node.js 22 LTS ou superior (verificado com Node 24).
+- Corepack e pnpm `12.3.4`.
+- Uma base PostgreSQL de **desenvolvimento** isolada da produção — o projecto usa Neon/PostgreSQL. Use um branch Neon de desenvolvimento, nunca o branch de produção.
 
 ## Preparação
 
-1. Obtenha o código do branch de trabalho `v0/fase-5-editor-juridico` pelo GitHub ou pelo fluxo Git da equipa.
-2. Na pasta do projeto, ative Corepack e instale as dependências:
+### 1. Dependências
 
-   ```bash
-   corepack enable
-   corepack prepare pnpm@12.3.4 --activate
-   pnpm install --frozen-lockfile
-   ```
+```bash
+corepack enable
+corepack prepare pnpm@12.3.4 --activate
+pnpm install --frozen-lockfile
+```
 
-3. Crie o arquivo local de ambiente:
+### 2. Variáveis de ambiente
 
-   ```bash
-   cp .env.example .env.local
-   ```
+```bash
+cp .env.example .env.local
+```
 
-   Se já usa a Vercel CLI ligada ao projeto, pode obter os valores do ambiente `development` com `vercel env pull .env.local --environment=development`. Faça isso apenas depois de confirmar que `DATABASE_URL` nesse ambiente aponta para uma base/branch de desenvolvimento, nunca para produção.
+Preencha `.env.local`:
 
-4. Preencha `DATABASE_URL` com a URL de uma base/branch de desenvolvimento. Não use a base de produção: o NSIKU grava registos durante onboarding, tarefas, documentos e outras operações. Antes de usar a role PostgreSQL da aplicação, confirme que ela não tem `BYPASSRLS`; a consulta de diagnóstico feita neste projeto retornou `neondb_owner` com esse privilégio, embora ainda não esteja confirmado que seja a role da aplicação. Não reutilize essa credencial como conexão de runtime até verificar isso. Gere um segredo local para `BETTER_AUTH_SECRET` e mantenha `BETTER_AUTH_URL=http://localhost:3000`:
+| Variável | O que é |
+|---|---|
+| `DATABASE_URL` | URL com pooler do branch de desenvolvimento — **obrigatoriamente com a role restrita `app_role`** (sem `BYPASSRLS`); a aplicação recusa arrancar com roles administrativas |
+| `DATABASE_URL_UNPOOLED` | URL directa (sem pooler, host sem `-pooler`) do mesmo branch, também com `app_role` |
+| `MIGRATION_DATABASE_URL` | URL directa com role administrativa (`neondb_owner`) — usada **apenas** por drizzle-kit/migrações, nunca pelo runtime |
+| `BETTER_AUTH_SECRET` | Segredo local: `openssl rand -base64 32` |
+| `BETTER_AUTH_URL` | `http://localhost:3000` |
+| `BLOB_READ_WRITE_TOKEN` | Necessário para uploads de anexos (Vercel Blob) |
+| `AI_GATEWAY_BASE_URL` | Necessário para NSIKU Intelligence (Neon AI Gateway) |
+| `AI_GATEWAY_API_KEY` | Par da variável acima |
 
-   ```bash
-   openssl rand -base64 32
-   ```
+`BLOB_READ_WRITE_TOKEN` e as variáveis de AI Gateway são opcionais para testar as restantes áreas — sem elas, uploads e a funcionalidade de IA não funcionam, mas tudo o resto abre normalmente.
 
-   Cole o resultado apenas em `.env.local`. Esse arquivo está ignorado pelo Git. Nunca publique nem envie URLs de ligação, palavras-passe, chaves, cookies ou dumps com dados pessoais/jurídicos no chat.
+> **Atenção:** o guard fail-closed em `lib/db/index.ts` termina o processo se `DATABASE_URL` usar uma role administrativa (`neondb_owner`, `postgres`, `cloud_admin`, `neon_superuser`) — essas roles têm `BYPASSRLS` e anulariam o isolamento multitenant. Se a password de `app_role` se perder, redefina-a ligando com `MIGRATION_DATABASE_URL`: `ALTER ROLE app_role WITH LOGIN PASSWORD '<nova>'`.
 
-5. Inicie a aplicação:
+### 3. Seed da base de dados
 
-   ```bash
-   pnpm dev
-   ```
+O projecto precisa de planos e de um contrato de serviço para o fluxo de criação de escritório funcionar. Execute o script de seed com o e-mail com que se vai registar:
 
-   Abra `http://localhost:3000`. O `DATABASE_URL` é lido pelo servidor Next.js; a aplicação e as ações de servidor correm localmente, enquanto o PostgreSQL pode ficar num branch Neon de desenvolvimento.
+```bash
+pnpm seed dev@exemplo.ao
+```
 
-6. Para anexos, configure também `BLOB_READ_WRITE_TOKEN` com credenciais de desenvolvimento do Vercel Blob. Sem essa integração, as restantes áreas podem abrir, mas uploads e downloads de anexos não estarão operacionais. A análise jurídica usa Vercel AI Gateway; a chamada de IA depende da autenticação/configuração local desse serviço, mas não de uma chave de fornecedor colocada no código. O modo de pagamentos do painel SaaS está identificado na aplicação como desativado; não configure pagamentos reais para testes locais.
+O que o seed faz:
+- Insere os quatro planos NSIKU (Essencial, Profissional, Corporativo, Enterprise).
+- Cria um contrato de serviço Profissional activo associado ao e-mail fornecido.
+- Imprime as queries SQL para promover a conta a administrador da plataforma.
 
-7. Antes de partilhar alterações, execute:
+Se preferir SQL directo, aplique `lib/db/migrations/0012_seed_development.sql` na base de desenvolvimento — edite o e-mail antes de executar.
 
-   ```bash
-   pnpm typecheck
-   ```
+### 4. Iniciar a aplicação
 
-## Contas e perfis de teste
+```bash
+pnpm dev
+```
 
-- Registe uma conta de desenvolvimento e conclua o onboarding do escritório.
-- Crie/convide membros na gestão da equipa e atribua os papéis existentes. Use contas distintas para testar advogado, secretariado, administrativo e financeiro; não altere uma conta real para simular permissões.
-- Ative o portal de cliente a partir da gestão de portal do escritório, associando uma conta de teste verificada ao cliente correto.
-- O acesso de administrador SaaS deve ser concedido apenas por um administrador autorizado, em dados de desenvolvimento. Não existe acesso automático nem deve ser criado um bypass de autenticação para facilitar testes.
+Abra `http://localhost:3000`.
 
-## Limite atual da base local
+### 5. Criar a conta e o escritório
 
-O branch Neon ligado foi inspecionado: contém 55 tabelas. O repositório contém as migrações SQL `0001` a `0006`, mas elas não cobrem todo o esquema atualmente usado (incluindo parte das tabelas SaaS e do portal). Por isso, **não inicialize uma base PostgreSQL vazia aplicando apenas esses seis arquivos**: isso não reproduz o projeto completo. O caminho seguro para começar é usar uma base/branch de desenvolvimento que já tenha o esquema correspondente, sem copiar dados de produção. A criação de um conjunto completo e versionado de migrações, com teste de aplicação e reversão, é uma etapa necessária antes de oferecer um modo totalmente offline/local com PostgreSQL vazio.
+1. Registe a conta em `/sign-up` com o **mesmo e-mail** que usou no seed.
+2. Entre em `/workspace` — verá o formulário de criação do escritório.
+3. Preencha o nome e o identificador e submeta.
 
-Se precisar de dados existentes para testar, use um branch de desenvolvimento isolado e dados anonimizados. Não envie um dump bruto com dados de clientes, processos, documentos, utilizadores, hashes de palavra-passe ou sessões.
+Após criar o escritório, está automaticamente como administrador e pode convidar a equipa em `/workspace/members`.
+
+### 6. Promover a conta a administrador da plataforma
+
+Depois de registar a conta, execute estas queries na base de desenvolvimento (substitua `<user-id>`):
+
+```sql
+-- Obter o id:
+SELECT id FROM public."user" WHERE lower(email) = 'dev@exemplo.ao';
+
+-- Promover:
+INSERT INTO public.nsiku_platform_admins (user_id, status, granted_by)
+VALUES ('<user-id>', 'active', 'seed-script')
+ON CONFLICT (user_id) DO UPDATE SET status = 'active';
+```
+
+Depois aceda a `/platform-admin`.
+
+## Contas de teste adicionais
+
+- Convide membros em `/workspace/members` e use contas distintas para testar cada papel (advogado, secretariado, administrativo, financeiro).
+- Ative o portal do cliente em `/workspace/portal` e associe uma conta de teste verificada ao cliente correto.
+- Não altere uma conta real para simular permissões.
+
+## Limite actual das migrações
+
+As migrações `0001`–`0011` cobrem o esquema completo do projecto. A migração `0012` contém apenas dados de seed para desenvolvimento. Se usar uma base vazia, aplique todas as migrações em sequência:
+
+```bash
+# Aplique cada ficheiro em lib/db/migrations/ por ordem, na sua ferramenta de SQL preferida.
+# Depois execute o seed:
+pnpm seed dev@exemplo.ao
+```
+
+Não copie dados de produção para desenvolvimento. Se precisar de dados existentes para testar, use um branch Neon criado a partir do branch de desenvolvimento com dados anonimizados.
+
+## Verificação de tipos
+
+Antes de partilhar alterações:
+
+```bash
+pnpm typecheck
+```

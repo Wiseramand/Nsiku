@@ -6,9 +6,9 @@ import { useRouter } from 'next/navigation'
 import { ArrowRight, Eye, EyeOff, LockKeyhole, Mail, UserRound } from 'lucide-react'
 import { authClient } from '@/lib/auth-client'
 
-type AuthFormProps = { mode: 'sign-in' | 'sign-up' }
+type AuthFormProps = { mode: 'sign-in' | 'sign-up'; redirectTo?: string }
 
-export function AuthForm({ mode }: AuthFormProps) {
+export function AuthForm({ mode, redirectTo }: AuthFormProps) {
   const router = useRouter()
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
@@ -37,7 +37,7 @@ export function AuthForm({ mode }: AuthFormProps) {
         return
       }
 
-      router.push('/workspace')
+      router.push(redirectTo || '/workspace')
       router.refresh()
     } catch {
       setMessage('O serviço está temporariamente indisponível. Tente novamente.')

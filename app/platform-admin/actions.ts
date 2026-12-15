@@ -68,7 +68,7 @@ export async function savePlan(formData: FormData) {
     !planIdPattern.test(id) || name.length < 2 || optionalValues.some((value) => value === undefined) ||
     (id !== 'enterprise' && monthlyPriceKz === null)
   ) {
-    redirect('/platform-admin?result=plan-invalid')
+    redirect('/platform-admin/plans?result=plan-invalid')
   }
 
   try {
@@ -90,12 +90,14 @@ export async function savePlan(formData: FormData) {
       })
     })
   } catch {
-    redirect('/platform-admin?result=plan-save-error')
+    redirect('/platform-admin/plans?result=plan-save-error')
   }
 
   revalidatePath('/platform-admin')
+  revalidatePath('/platform-admin/plans')
+  revalidatePath('/')
   revalidatePath('/workspace')
-  redirect('/platform-admin?result=plan-saved')
+  redirect('/platform-admin/plans?result=plan-saved')
 }
 
 export async function savePromotion(formData: FormData) {
@@ -115,7 +117,7 @@ export async function savePromotion(formData: FormData) {
     discountMonths === null || discountMonths === undefined || discountMonths < 1 || maxFirms === undefined ||
     startsAt === undefined || endsAt === undefined || (startsAt && endsAt && endsAt <= startsAt)
   ) {
-    redirect('/platform-admin?result=promotion-invalid')
+    redirect('/platform-admin/promotions?result=promotion-invalid')
   }
 
   try {
@@ -129,11 +131,11 @@ export async function savePromotion(formData: FormData) {
       })
     })
   } catch {
-    redirect('/platform-admin?result=promotion-save-error')
+    redirect('/platform-admin/promotions?result=promotion-save-error')
   }
 
-  revalidatePath('/platform-admin')
-  redirect('/platform-admin?result=promotion-saved')
+  revalidatePath('/platform-admin/promotions')
+  redirect('/platform-admin/promotions?result=promotion-saved')
 }
 
 export async function updatePromotionStatus(formData: FormData) {
@@ -161,11 +163,11 @@ export async function updatePromotionStatus(formData: FormData) {
       await writeAudit(tx, admin.id, `promotion.${status}`, 'promotion', current.id, { code: current.code, status })
     })
   } catch {
-    redirect('/platform-admin?result=promotion-status-error')
+    redirect('/platform-admin/promotions?result=promotion-status-error')
   }
 
-  revalidatePath('/platform-admin')
-  redirect('/platform-admin?result=promotion-status-updated')
+  revalidatePath('/platform-admin/promotions')
+  redirect('/platform-admin/promotions?result=promotion-status-updated')
 }
 
 export async function reviewManualPayment(formData: FormData) {
@@ -173,7 +175,7 @@ export async function reviewManualPayment(formData: FormData) {
   const transactionId = field(formData, 'transactionId', 36)
   const decision = field(formData, 'decision', 10)
   if (!/^[0-9a-f-]{36}$/i.test(transactionId) || !['confirm', 'reject'].includes(decision)) {
-    redirect('/platform-admin?result=payment-review-invalid')
+    redirect('/platform-admin/payments?result=payment-review-invalid')
   }
 
   let result = 'payment-review-error'
@@ -247,6 +249,7 @@ export async function reviewManualPayment(formData: FormData) {
   }
 
   revalidatePath('/platform-admin')
+  revalidatePath('/platform-admin/payments')
   revalidatePath('/workspace/billing')
-  redirect(`/platform-admin?result=${result}`)
+  redirect(`/platform-admin/payments?result=${result}`)
 }

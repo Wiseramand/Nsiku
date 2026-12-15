@@ -14,6 +14,12 @@ const modes = {
 type AnalysisMode = keyof typeof modes
 
 export async function POST(request: Request) {
+  if (!process.env.AI_GATEWAY_API_KEY) {
+    return Response.json(
+      { error: 'O serviço de inteligência jurídica não está configurado neste ambiente. Configure AI_GATEWAY_API_KEY em .env.local.' },
+      { status: 503 },
+    )
+  }
   await requireWorkspacePermission('documents.read')
 
   let body: unknown

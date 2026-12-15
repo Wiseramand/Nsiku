@@ -1490,7 +1490,7 @@ a { color: inherit; }
 .site-header .brand-symbol { display: none; }
 .site-header .brand-wordmark { font-size: 25px; }
 .site-nav, .site-header-actions { display: flex; align-items: center; gap: 32px; }
-.site-nav a, .site-login { color: #59564f; font-size: 11px; text-decoration: none; transition: color .18s; }
+.site-nav a, .site-login { color: #24231e; font-size: 13px; font-weight: 500; text-decoration: none; transition: color .18s; letter-spacing: .01em; }
 .site-nav a:hover, .site-login:hover { color: #987944; }
 .site-header-actions { gap: 22px; }
 .site-button { display: inline-flex; min-height: 46px; align-items: center; justify-content: center; gap: 11px; padding: 0 19px; border: 1px solid transparent; border-radius: 3px; font-size: 11px; font-weight: 600; text-decoration: none; transition: transform .18s, background .18s; cursor: pointer; }
@@ -1755,3 +1755,129 @@ a { color: inherit; }
   .chat-welcome-empty { min-height: 370px; padding: 35px 24px; }
   .chat-welcome-empty h2 { font-size: 25px; }
 }
+
+/* --- Contratar (public checkout) ------------------------------------------- */
+
+/* Step indicator */
+.contratar-steps { display: flex; align-items: center; gap: 0; margin-bottom: 28px; }
+.contratar-step-item { display: flex; align-items: center; gap: 8px; }
+.contratar-step-bubble { display: grid; width: 26px; height: 26px; flex: 0 0 auto; place-items: center; border: 1px solid #dcd7cc; border-radius: 50%; background: #f4f1ea; color: #9a957f; font-size: 10px; font-weight: 700; transition: background .2s, border-color .2s, color .2s; }
+.contratar-step-bubble--active { border-color: #b89a5c; background: #f8f3e6; color: #7a5e28; }
+.contratar-step-bubble--done { border-color: #9db98e; background: #eef3e9; color: #567047; }
+.contratar-step-label { color: #aaa59a; font-size: 9px; font-weight: 600; letter-spacing: .1em; white-space: nowrap; }
+.contratar-step-label--active { color: #5a4823; }
+.contratar-step-connector { flex: 1; min-width: 20px; height: 1px; margin: 0 8px; background: #e4dfd5; }
+
+/* Story panel extras */
+.contratar-story-plan { display: flex; flex-direction: column; gap: 5px; margin-top: 28px; padding: 16px; border: 1px solid rgba(200,169,106,.18); border-radius: 4px; background: rgba(200,169,106,.06); }
+.contratar-story-plan-name { color: #c8a96a; font-size: 9px; font-weight: 700; letter-spacing: .15em; }
+.contratar-story-plan-price { color: #f1eee7; font-family: Georgia, serif; font-size: 24px; font-weight: 400; }
+.contratar-story-plan-price small { margin-left: 4px; color: #b8b4aa; font-family: Arial, sans-serif; font-size: 12px; }
+.contratar-story-plan-users { color: #8e8b84; font-size: 9px; }
+
+/* Card overrides for wider content */
+.contratar-card { width: min(100%, 460px); }
+
+/* Existing session display */
+.contratar-auth-existing { display: flex; flex-direction: column; gap: 16px; }
+.contratar-auth-existing-info { display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; border: 1px solid #e3dfd5; border-radius: 5px; background: #faf9f5; }
+.contratar-auth-existing-label { color: #9a7d47; font-size: 8px; font-weight: 700; letter-spacing: .15em; }
+.contratar-auth-existing-info strong { color: #2d2b24; font-size: 13px; }
+.contratar-auth-existing-info span { color: #77756f; font-size: 11px; }
+
+/* Mode toggle link-style button */
+.contratar-mode-toggle { padding: 0; border: 0; background: none; color: #927543; font: inherit; font-size: 11px; font-weight: 600; cursor: pointer; text-decoration: none; }
+.contratar-mode-toggle:hover { text-decoration: underline; }
+
+/* Full-width button */
+.contratar-full-btn { width: 100%; }
+
+/* Plan summary card */
+.contratar-plan-card { padding: 16px; border: 1px solid #e7e3d9; border-radius: 5px; background: #faf9f5; }
+.contratar-plan-card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+.contratar-plan-badge { display: block; color: #9a7d47; font-size: 7px; font-weight: 700; letter-spacing: .15em; margin-bottom: 3px; }
+.contratar-plan-name { color: #1f1e18; font-family: Georgia, serif; font-size: 18px; font-weight: 400; }
+.contratar-plan-users { color: #77756f; font-size: 8px; white-space: nowrap; padding-top: 4px; }
+.contratar-plan-desc { margin: 0 0 10px; color: #77756f; font-size: 10px; line-height: 1.6; }
+.contratar-plan-features { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.contratar-plan-features li { display: flex; align-items: flex-start; gap: 7px; color: #4b493f; font-size: 10px; line-height: 1.4; }
+.contratar-plan-features li svg { flex: 0 0 auto; margin-top: 2px; color: #708565; }
+
+/* Billing options */
+.contratar-fieldset { margin: 0; padding: 0; border: 0; }
+.contratar-fieldset-legend { margin-bottom: 10px; color: #393831; font-size: 11px; font-weight: 600; }
+.contratar-billing-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+.contratar-billing-option { display: flex; align-items: flex-start; gap: 10px; padding: 12px 13px; border: 1px solid #e3dfd5; border-radius: 5px; background: #fff; cursor: pointer; transition: border-color .18s, background .18s; }
+.contratar-billing-option input[type="radio"] { flex: 0 0 auto; margin-top: 3px; accent-color: #917540; }
+.contratar-billing-option div { display: flex; flex-direction: column; gap: 3px; }
+.contratar-billing-option strong { color: #343229; font-size: 11px; }
+.contratar-billing-option span { color: #77756f; font-size: 10px; }
+.contratar-billing-option small { color: #9a957f; font-size: 9px; }
+.contratar-billing-option--active { border-color: #b89a5c; background: #fbf8f0; }
+.contratar-billing-label-row { display: flex; align-items: center; gap: 7px; }
+.contratar-billing-badge { padding: 2px 5px; border-radius: 2px; background: #eef3e9; color: #567047; font-size: 7px; font-weight: 700; letter-spacing: .08em; }
+
+/* Field hint */
+.contratar-field-hint { margin-top: 2px; color: #aaa79e; font-size: 9px; font-weight: 400; }
+
+/* Price summary row */
+.contratar-price-summary { display: flex; align-items: center; justify-content: space-between; padding: 13px 16px; border: 1px solid #e3dfd5; border-radius: 4px; background: #f7f4ee; }
+.contratar-price-summary span { color: #77756f; font-size: 11px; }
+.contratar-price-summary strong { color: #1f1e18; font-family: Georgia, serif; font-size: 20px; font-weight: 400; }
+
+/* Reference display */
+.contratar-ref-box { padding: 18px; border: 1px solid #e3dfd5; border-radius: 5px; background: #faf9f5; }
+.contratar-ref-label { display: block; margin-bottom: 10px; color: #9a7d47; font-size: 8px; font-weight: 700; letter-spacing: .15em; }
+.contratar-ref-row { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.contratar-ref-code { flex: 1; min-width: 0; padding: 10px 12px; border: 1px solid #dcd7cc; border-radius: 4px; background: #fff; color: #1f1e18; font-family: monospace; font-size: 15px; font-weight: 700; letter-spacing: .08em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.contratar-copy-btn { display: inline-flex; align-items: center; gap: 5px; padding: 8px 11px; border: 1px solid #dcd7cc; border-radius: 4px; background: #fff; color: #6b6760; font-size: 9px; font-weight: 600; cursor: pointer; transition: background .15s, border-color .15s; white-space: nowrap; flex: 0 0 auto; }
+.contratar-copy-btn:hover { border-color: #b89a5c; background: #f8f3e6; color: #7a5e28; }
+.contratar-ref-amount { color: #5a4823; font-family: Georgia, serif; font-size: 18px; font-weight: 400; }
+
+/* Bank details box */
+.contratar-bank-box { padding: 16px; border: 1px solid #e3dfd5; border-radius: 5px; background: #fff; }
+.contratar-bank-title { display: block; margin-bottom: 12px; color: #9a7d47; font-size: 8px; font-weight: 700; letter-spacing: .15em; }
+.contratar-bank-details { display: flex; flex-direction: column; gap: 9px; margin: 0; }
+.contratar-bank-details div { display: flex; align-items: baseline; gap: 10px; }
+.contratar-bank-details dt { min-width: 70px; color: #aaa59a; font-size: 9px; font-weight: 600; }
+.contratar-bank-details dd { margin: 0; color: #343229; font-size: 10px; }
+
+/* Warning box */
+.contratar-warning { display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; border: 1px solid #f0dfc0; border-radius: 4px; background: #fdf7ec; color: #7a5e28; }
+.contratar-warning svg { flex: 0 0 auto; margin-top: 1px; }
+.contratar-warning p { margin: 0; font-size: 10px; line-height: 1.6; }
+
+/* Textarea */
+.contratar-textarea { width: 100%; padding: 10px 12px; border: 1px solid #e1ded5; border-radius: 5px; background: #fff; color: var(--nsiku-ink); font: inherit; font-size: 12px; line-height: 1.55; resize: vertical; transition: border-color .18s, box-shadow .18s; outline: 0; }
+.contratar-textarea:focus { border-color: #b89a5c; box-shadow: 0 0 0 3px rgba(200,169,106,.12); }
+.contratar-textarea::placeholder { color: #aaa79e; }
+
+/* Checkbox label */
+.contratar-checkbox-label { display: flex; align-items: flex-start; gap: 10px; color: #4b493f; font-size: 11px; line-height: 1.55; cursor: pointer; }
+.contratar-checkbox-label input[type="checkbox"] { flex: 0 0 auto; width: 15px; height: 15px; margin-top: 2px; accent-color: #917540; cursor: pointer; }
+
+/* Success state */
+.contratar-success { display: flex; flex-direction: column; gap: 14px; align-items: center; text-align: center; padding: 12px 0; }
+.contratar-success-icon { display: grid; width: 56px; height: 56px; place-items: center; border: 1px solid #c3deb8; border-radius: 50%; background: #eef5e9; color: #567047; }
+.contratar-success h3 { margin: 0; color: #1f1e18; font-family: Georgia, serif; font-size: 24px; font-weight: 400; }
+.contratar-success p { margin: 0; color: #77756f; font-size: 12px; line-height: 1.65; max-width: 360px; }
+.contratar-success-ref { display: flex; flex-direction: column; gap: 4px; padding: 12px 20px; border: 1px solid #e3dfd5; border-radius: 4px; background: #faf9f5; width: 100%; }
+.contratar-success-ref span { color: #9a7d47; font-size: 8px; font-weight: 700; letter-spacing: .15em; }
+.contratar-success-ref strong { color: #1f1e18; font-family: monospace; font-size: 16px; letter-spacing: .05em; }
+
+/* Back link */
+.contratar-back-link { color: #77756f; font-size: 8px; text-decoration: none; }
+.contratar-back-link:hover { color: #b89a5c; text-decoration: underline; }
+
+/* Responsive */
+@media (max-width: 800px) {
+  .contratar-card { width: min(100%, 460px); }
+  .contratar-billing-options { grid-template-columns: 1fr; }
+  .contratar-ref-code { font-size: 13px; }
+}
+@media (max-width: 540px) {
+  .contratar-steps { gap: 0; }
+  .contratar-step-connector { min-width: 10px; margin: 0 4px; }
+  .contratar-step-label { font-size: 8px; }
+}
+
