@@ -4,7 +4,15 @@
  */
 
 import { headers } from 'next/headers';
-import { loginLimiter, signupLimiter, passwordRecoveryLimiter } from './rate-limiter';
+import { sql } from 'drizzle-orm';
+import { db } from './db';
+import { createAuthLimiters, PostgresStore } from './rate-limiter';
+
+// Distributed store: shared across all serverless instances (unlike in-memory,
+// which each instance would reset independently, defeating brute-force limits).
+const { loginLimiter, signupLimiter, passwordRecoveryLimiter } = createAuthLimiters(
+  new PostgresStore(db, sql),
+);
 
 /**
  * Extract client IP address from request headers.
@@ -48,7 +56,7 @@ export async function checkLoginRateLimit(ip: string, email: string): Promise<{
   reason?: string;
 }> {
   // Check IP-based limit (strict, any email)
-  const ipCheck = loginLimiter.check(`login:ip:${ip}`);
+  const ipCheck = await loginLimiter.check(`login:ip:${ip}`);
   if (!ipCheck.allowed) {
     return {
       allowed: false,
@@ -58,7 +66,7 @@ export async function checkLoginRateLimit(ip: string, email: string): Promise<{
   }
 
   // Check email-based limit (strict, any IP)
-  const emailCheck = loginLimiter.check(`login:email:${email}`);
+  const emailCheck = await loginLimiter.check(`login:email:${email}`);
   if (!emailCheck.allowed) {
     return {
       allowed: false,
@@ -80,7 +88,7 @@ export async function checkSignupRateLimit(ip: string, email: string): Promise<{
   reason?: string;
 }> {
   // Check IP-based limit (more permissive)
-  const ipCheck = signupLimiter.check(`signup:ip:${ip}`);
+  const ipCheck = await signupLimiter.check(`signup:ip:${ip}`);
   if (!ipCheck.allowed) {
     return {
       allowed: false,
@@ -90,7 +98,7 @@ export async function checkSignupRateLimit(ip: string, email: string): Promise<{
   }
 
   // Check email-based limit
-  const emailCheck = signupLimiter.check(`signup:email:${email}`);
+  const emailCheck = await signupLimiter.check(`signup:email:${email}`);
   if (!emailCheck.allowed) {
     return {
       allowed: false,
@@ -110,7 +118,7 @@ export async function checkPasswordRecoveryRateLimit(ip: string, email: string):
   retryAfterMs?: number;
   reason?: string;
 }> {
-  const ipCheck = passwordRecoveryLimiter.check(`recovery:ip:${ip}`);
+  const ipCheck = await passwordRecoveryLimiter.check(`recovery:ip:${ip}`);
   if (!ipCheck.allowed) {
     return {
       allowed: false,
@@ -119,7 +127,7 @@ export async function checkPasswordRecoveryRateLimit(ip: string, email: string):
     };
   }
 
-  const emailCheck = passwordRecoveryLimiter.check(`recovery:email:${email}`);
+  const emailCheck = await passwordRecoveryLimiter.check(`recovery:email:${email}`);
   if (!emailCheck.allowed) {
     return {
       allowed: false,
@@ -134,17 +142,17 @@ export async function checkPasswordRecoveryRateLimit(ip: string, email: string):
 /**
  * Reset rate limit after successful login (allow user to login again from different device).
  */
-export function resetLoginRateLimit(ip: string, email: string): void {
-  loginLimiter.reset(`login:ip:${ip}`);
-  loginLimiter.reset(`login:email:${email}`);
+export async function resetLoginRateLimit(ip: string, email: string): Promise<void> {
+  await loginLimiter.reset(`login:ip:${ip}`);
+  await loginLimiter.reset(`login:email:${email}`);
 }
 
 /**
  * Reset rate limit after successful signup.
  */
-export function resetSignupRateLimit(ip: string, email: string): void {
-  signupLimiter.reset(`signup:ip:${ip}`);
-  signupLimiter.reset(`signup:email:${email}`);
+export async function resetSignupRateLimit(ip: string, email: string): Promise<void> {
+  await signupLimiter.reset(`signup:ip:${ip}`);
+  await signupLimiter.reset(`signup:email:${email}`);
 }
 
 /**
@@ -181,10 +189,16 @@ export function logAuthAudit(log: AuthAuditLog): void {
     auditLogs.splice(0, auditLogs.length - 10000);
   }
 
-  // Also log to console in development
-  if (process.env.NODE_ENV === 'development') {
-    console.log(`[AUTH_AUDIT] ${log.type}: ${log.email} from ${log.ip} - ${log.status}`);
-  }
+  // Structured JSON to stdout — collected by the hosting platform's log drain
+  // in every environment (in-memory ring below is only for local debugging).
+  const line = JSON.stringify({
+    level: log.status === 'failed' ? 'warn' : 'info',
+    channel: 'auth_audit',
+    ...log,
+    timestamp: log.timestamp.toISOString(),
+  });
+  if (log.status === 'failed') console.warn(line);
+  else console.log(line);
 }
 
 export function getAuthAuditLogs(filter?: { email?: string; type?: string }): AuthAuditLog[] {

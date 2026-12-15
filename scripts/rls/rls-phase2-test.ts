@@ -16,7 +16,7 @@ import { neonConfig, Pool } from '@neondatabase/serverless'
 import { drizzle } from 'drizzle-orm/neon-serverless'
 import { sql } from 'drizzle-orm'
 import ws from 'ws'
-import { withTenantContextSafe, BadRequestError, ForbiddenError } from '../lib/db/tenant-context'
+import { withTenantContextSafe, BadRequestError, ForbiddenError } from '../../lib/db/tenant-context'
 
 neonConfig.webSocketConstructor = ws
 

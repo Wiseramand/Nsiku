@@ -1,7 +1,11 @@
 'use client'
 
 import { createAuthClient } from 'better-auth/react'
-import { loginLimiter, signupLimiter } from './rate-limiter'
+import { createAuthLimiters, MemoryStore } from './rate-limiter'
+
+// Client-side convenience limiter (per browser tab). The authoritative,
+// distributed limit is enforced server-side in lib/auth-middleware.ts.
+const { loginLimiter, signupLimiter } = createAuthLimiters(new MemoryStore())
 
 const baseAuthClient = createAuthClient()
 
@@ -18,7 +22,7 @@ export const authClient = {
       const clientId = credentials.email.toLowerCase();
       
       // Check client-side rate limit
-      const check = loginLimiter.check(`login:client:${clientId}`);
+      const check = await loginLimiter.check(`login:client:${clientId}`);
       if (!check.allowed) {
         const waitSeconds = Math.ceil((check.retryAfterMs || 0) / 1000);
         throw new Error(
@@ -31,7 +35,7 @@ export const authClient = {
         
         if (!result.error) {
           // Reset rate limit on successful login
-          loginLimiter.reset(`login:client:${clientId}`);
+          await loginLimiter.reset(`login:client:${clientId}`);
         } else {
           // Keep tracking failed attempts
           console.debug('Sign-in failed:', result.error);
@@ -49,7 +53,7 @@ export const authClient = {
       const clientId = credentials.email.toLowerCase();
       
       // Check client-side rate limit
-      const check = signupLimiter.check(`signup:client:${clientId}`);
+      const check = await signupLimiter.check(`signup:client:${clientId}`);
       if (!check.allowed) {
         const waitSeconds = Math.ceil((check.retryAfterMs || 0) / 1000);
         throw new Error(
@@ -62,7 +66,7 @@ export const authClient = {
         
         if (!result.error) {
           // Reset rate limit on successful signup
-          signupLimiter.reset(`signup:client:${clientId}`);
+          await signupLimiter.reset(`signup:client:${clientId}`);
         }
         
         return result;

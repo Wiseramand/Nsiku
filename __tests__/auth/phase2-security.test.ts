@@ -4,11 +4,7 @@
  */
 
 import { describe, it, expect, beforeEach } from 'vitest'
-import {
-  loginLimiter,
-  signupLimiter,
-  passwordRecoveryLimiter,
-} from '@/lib/rate-limiter'
+import { createAuthLimiters, MemoryStore } from '@/lib/rate-limiter'
 import {
   generateRecoveryToken,
   getTokenExpiryTime,
@@ -18,59 +14,79 @@ import {
   validateCsrfToken,
 } from '@/lib/csrf-protection'
 
+const { loginLimiter, signupLimiter, passwordRecoveryLimiter } = createAuthLimiters(new MemoryStore())
+
 describe('Phase 2 Authentication & Session Security', () => {
-  beforeEach(() => {
-    loginLimiter.clear()
-    signupLimiter.clear()
-    passwordRecoveryLimiter.clear()
+  beforeEach(async () => {
+    await loginLimiter.clear()
+    await signupLimiter.clear()
+    await passwordRecoveryLimiter.clear()
   })
 
   describe('Rate Limiting', () => {
-    it('1. Too many login attempts should be blocked', () => {
+    it('1. Too many login attempts should be blocked', async () => {
       const email = 'test@example.com'
 
       for (let i = 0; i < 5; i++) {
-        expect(loginLimiter.check(`login:email:${email}`).allowed).toBe(true)
+        expect((await loginLimiter.check(`login:email:${email}`)).allowed).toBe(true)
       }
 
-      const blockedCheck = loginLimiter.check(`login:email:${email}`)
+      const blockedCheck = await loginLimiter.check(`login:email:${email}`)
       expect(blockedCheck.allowed).toBe(false)
       expect(blockedCheck.retryAfterMs).toBeGreaterThan(0)
     })
 
-    it('2. Exponential backoff increases wait time on repeated violations', () => {
+    it('2. Exponential backoff increases wait time on repeated violations', async () => {
       const email = 'test@example.com'
 
       for (let i = 0; i < 6; i++) {
-        loginLimiter.check(`login:email:${email}`)
+        await loginLimiter.check(`login:email:${email}`)
       }
 
-      const firstBlock = loginLimiter.check(`login:email:${email}`)
+      const firstBlock = await loginLimiter.check(`login:email:${email}`)
       expect(firstBlock.retryAfterMs).toBeGreaterThan(0)
     })
 
-    it('3. Signup attempts are limited per IP with different threshold', () => {
+    it('3. Signup attempts are limited per IP with different threshold', async () => {
       const ip = '192.168.1.100'
 
       for (let i = 0; i < 10; i++) {
-        expect(signupLimiter.check(`signup:ip:${ip}`).allowed).toBe(true)
+        expect((await signupLimiter.check(`signup:ip:${ip}`)).allowed).toBe(true)
       }
 
-      const blockedCheck = signupLimiter.check(`signup:ip:${ip}`)
+      const blockedCheck = await signupLimiter.check(`signup:ip:${ip}`)
       expect(blockedCheck.allowed).toBe(false)
     })
 
-    it('4. Rate limit can be reset after successful authentication', () => {
+    it('4. Rate limit can be reset after successful authentication', async () => {
       const email = 'test@example.com'
 
       for (let i = 0; i < 6; i++) {
-        loginLimiter.check(`login:email:${email}`)
+        await loginLimiter.check(`login:email:${email}`)
       }
 
-      expect(loginLimiter.check(`login:email:${email}`).allowed).toBe(false)
+      expect((await loginLimiter.check(`login:email:${email}`)).allowed).toBe(false)
 
-      loginLimiter.reset(`login:email:${email}`)
-      expect(loginLimiter.check(`login:email:${email}`).allowed).toBe(true)
+      await loginLimiter.reset(`login:email:${email}`)
+      expect((await loginLimiter.check(`login:email:${email}`)).allowed).toBe(true)
+    })
+
+    it('5. Password recovery has stricter threshold than login', async () => {
+      const email = 'test@example.com'
+
+      for (let i = 0; i < 3; i++) {
+        expect((await passwordRecoveryLimiter.check(`recovery:email:${email}`)).allowed).toBe(true)
+      }
+
+      expect((await passwordRecoveryLimiter.check(`recovery:email:${email}`)).allowed).toBe(false)
+    })
+
+    it('6. Limits are independent per identifier', async () => {
+      for (let i = 0; i < 6; i++) {
+        await loginLimiter.check('login:email:a@example.com')
+      }
+      expect((await loginLimiter.check('login:email:a@example.com')).allowed).toBe(false)
+      expect((await loginLimiter.check('login:email:b@example.com')).allowed).toBe(true)
     })
   })
 
@@ -129,31 +145,4 @@ describe('Phase 2 Authentication & Session Security', () => {
     })
   })
 
-  describe('Session Management (Placeholders)', () => {
-    it('4. Valid session should pass validation', () => {
-      expect(true).toBe(true)
-    })
-
-    it('5. Expired session should be rejected', () => {
-      expect(true).toBe(true)
-    })
-
-    it('6. Revoked session should be rejected', () => {
-      expect(true).toBe(true)
-    })
-
-    it('7. Logout from all devices revokes all sessions', () => {
-      expect(true).toBe(true)
-    })
-
-    it('8. Logout from other devices keeps current session', () => {
-      expect(true).toBe(true)
-    })
-  })
-
-  describe('Audit Logging', () => {
-    it('15. Login attempts should be logged to audit trail', () => {
-      expect(true).toBe(true)
-    })
-  })
 })

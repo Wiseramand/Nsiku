@@ -14,7 +14,7 @@ const p = (n:number,m:string) => { summary.push({task:n,pass:true,msg:m}); conso
 const f = (n:number,m:string) => { summary.push({task:n,pass:false,msg:m}); console.log(`  [FAIL] Task ${n}: ${m}`) }
 
 async function main() {
-  const { withTenantContextSafe, BadRequestError, ForbiddenError } = await import('../lib/db/tenant-context')
+  const { withTenantContextSafe, BadRequestError, ForbiddenError } = await import('../../lib/db/tenant-context')
 
   const ownerPool = new Pool({connectionString: process.env.MIGRATION_DATABASE_URL || process.env.DATABASE_URL_UNPOOLED!, max:5})
   const ownerDb = drizzle(ownerPool, {})

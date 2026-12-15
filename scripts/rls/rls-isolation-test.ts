@@ -7,7 +7,7 @@ import { neonConfig, Pool } from '@neondatabase/serverless'
 import ws from 'ws'
 import { drizzle } from 'drizzle-orm/neon-serverless'
 import { sql, eq } from 'drizzle-orm'
-import * as schema from '../lib/db/schema'
+import * as schema from '../../lib/db/schema'
 
 neonConfig.webSocketConstructor = ws
 

@@ -53,6 +53,17 @@ Preencha `.env.local`:
 
 > **Atenção:** o guard fail-closed em `lib/db/index.ts` termina o processo se `DATABASE_URL` usar uma role administrativa (`neondb_owner`, `postgres`, `cloud_admin`, `neon_superuser`) — essas roles têm `BYPASSRLS` e anulariam o isolamento multitenant. Se a password de `app_role` se perder, redefina-a ligando com `MIGRATION_DATABASE_URL`: `ALTER ROLE app_role WITH LOGIN PASSWORD '<nova>'`.
 
+### CI (GitHub Actions)
+
+O workflow `.github/workflows/ci.yml` corre typecheck + testes unitários em todos os pushes/PRs. O build de produção e a suite de isolamento RLS (`__tests__/rls/isolation.test.ts`, contra BD real) correm quando os secrets do repositório estiverem configurados:
+
+| Secret | Valor |
+|---|---|
+| `NSIKU_DATABASE_URL` | Connection string `app_role` (pooler) de um branch de **desenvolvimento** |
+| `NSIKU_BETTER_AUTH_SECRET` | Segredo válido para o build |
+
+Testes locais: `pnpm test` (tudo, requer BD), `pnpm test:unit` (sem BD), `pnpm test:rls` (isolamento, requer BD).
+
 ### 3. Seed da base de dados
 
 O projecto precisa de planos e de um contrato de serviço para o fluxo de criação de escritório funcionar. Execute o script de seed com o e-mail com que se vai registar:
