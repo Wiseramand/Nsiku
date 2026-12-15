@@ -49,11 +49,16 @@ export default async function FirmPortalPage({ searchParams }: { searchParams: P
         .where(and(eq(lawFirmDocuments.tenantId, tenantId), eq(lawFirmDocuments.isPrivate, false), isNull(lawFirmDocuments.archivedAt)))
         .orderBy(desc(lawFirmDocuments.updatedAt)).limit(150)
       : []
-    const messages = await tx.select({ id: lawFirmClientMessages.id, clientId: lawFirmClientMessages.clientId, senderType: lawFirmClientMessages.senderType, body: lawFirmClientMessages.body, createdAt: lawFirmClientMessages.createdAt, clientName: lawFirmClients.fullName })
+    const messages = await tx.select({ id: lawFirmClientMessages.id, clientId: lawFirmClientMessages.clientId, senderType: lawFirmClientMessages.senderType, body: lawFirmClientMessages.body, createdAt: lawFirmClientMessages.createdAt, readAt: lawFirmClientMessages.readAt, clientName: lawFirmClients.fullName })
       .from(lawFirmClientMessages)
       .innerJoin(lawFirmClients, and(eq(lawFirmClients.id, lawFirmClientMessages.clientId), eq(lawFirmClients.tenantId, lawFirmClientMessages.tenantId)))
       .where(eq(lawFirmClientMessages.tenantId, tenantId))
       .orderBy(desc(lawFirmClientMessages.createdAt)).limit(40)
+    const unreadFromClients = messages.filter((message) => message.senderType === 'client' && !message.readAt).length
+    if (unreadFromClients > 0) {
+      await tx.update(lawFirmClientMessages).set({ readAt: new Date() })
+        .where(and(eq(lawFirmClientMessages.tenantId, tenantId), eq(lawFirmClientMessages.senderType, 'client'), isNull(lawFirmClientMessages.readAt)))
+    }
     const invites = await tx.select({ id: lawFirmClientPortalInvites.id, token: lawFirmClientPortalInvites.token, clientName: lawFirmClients.fullName, email: lawFirmClients.email, expiresAt: lawFirmClientPortalInvites.expiresAt })
       .from(lawFirmClientPortalInvites)
       .innerJoin(lawFirmClients, and(eq(lawFirmClients.id, lawFirmClientPortalInvites.clientId), eq(lawFirmClients.tenantId, lawFirmClientPortalInvites.tenantId)))
@@ -63,7 +68,7 @@ export default async function FirmPortalPage({ searchParams }: { searchParams: P
         sql`${lawFirmClientPortalInvites.expiresAt} > now()`,
       ))
       .orderBy(lawFirmClients.fullName).limit(250)
-    return { clients, access, docs, messages, invites }
+    return { clients, access, docs, messages, invites, unreadFromClients }
   })
 
   return <WorkspaceShell user={{ id: context.session.user.id, name: context.session.user.name, email: context.session.user.email }} firm={context.workspace.firm} permissions={context.permissions}>
@@ -120,10 +125,10 @@ export default async function FirmPortalPage({ searchParams }: { searchParams: P
       </div>
 
       <section className="management-card portal-messages-panel">
-        <div className="management-card-heading"><div><span className="management-card-kicker">COMUNICAÇÃO SEGURA</span><h2>Conversas recentes</h2></div><span className="management-count">{data.messages.length}</span></div>
+        <div className="management-card-heading"><div><span className="management-card-kicker">COMUNICAÇÃO SEGURA</span><h2>Conversas recentes</h2></div>{data.unreadFromClients > 0 && <span className="portal-unread-chip">{data.unreadFromClients} {data.unreadFromClients === 1 ? 'nova' : 'novas'} de clientes</span>}<span className="management-count">{data.messages.length}</span></div>
         <p className="management-intro">Mensagens persistidas e isoladas por escritório. Não substituem comunicações urgentes ou aconselhamento formal.</p>
         <div className="portal-conversation-layout">
-          <div className="portal-recent-messages">{data.messages.length ? data.messages.slice(0, 12).map((message) => <article className="portal-message-preview" key={message.id}><div><strong>{message.clientName}</strong><time dateTime={message.createdAt.toISOString()}>{new Intl.DateTimeFormat('pt-AO', { dateStyle: 'medium', timeStyle: 'short' }).format(message.createdAt)}</time></div><p><span>{message.senderType === 'client' ? 'Cliente' : 'Escritório'}:</span> {message.body}</p></article>) : <p className="portal-empty">As mensagens dos clientes aparecerão aqui.</p>}</div>
+          <div className="portal-recent-messages">{data.messages.length ? data.messages.slice(0, 12).map((message) => <article className={`portal-message-preview${message.senderType === 'client' && !message.readAt ? ' portal-message-preview--unread' : ''}`} key={message.id}><div><strong>{message.clientName}{message.senderType === 'client' && !message.readAt && <span className="portal-unread-dot" aria-label="Não lida" />}</strong><time dateTime={message.createdAt.toISOString()}>{new Intl.DateTimeFormat('pt-AO', { dateStyle: 'medium', timeStyle: 'short' }).format(message.createdAt)}</time></div><p><span>{message.senderType === 'client' ? 'Cliente' : 'Escritório'}:</span> {message.body}</p></article>) : <p className="portal-empty">As mensagens dos clientes aparecerão aqui.</p>}</div>
           <div className="portal-compose-list">{data.access.filter((item) => item.status === 'active').map((item) => <form className="portal-compose-form" action={sendFirmPortalMessage} key={item.id}><label className="management-label" htmlFor={`message-${item.id}`}>Enviar a {item.clientName}</label><input type="hidden" name="clientId" value={item.clientId} /><textarea className="management-input management-textarea" id={`message-${item.id}`} name="body" required minLength={1} maxLength={5000} placeholder="Escreva uma mensagem segura…" /><button className="button-secondary" type="submit">Enviar mensagem <span aria-hidden="true">→</span></button></form>)}</div>
         </div>
       </section>

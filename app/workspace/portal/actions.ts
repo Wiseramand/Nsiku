@@ -15,7 +15,8 @@ import {
   lawFirmClients,
   lawFirmDocuments,
 } from '@/lib/db/schema'
-import { setTenantContext } from '@/lib/tasks'
+import { notifyUsers, setTenantContext } from '@/lib/tasks'
+import { getFirmClientRecipients } from '@/lib/portal'
 import { requireWorkspacePermission } from '@/lib/workspace-context'
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
@@ -188,10 +189,72 @@ export async function sendClientPortalMessage(formData: FormData) {
     await tx.insert(lawFirmClientMessages).values({
       tenantId: portalAccess.tenantId, clientId: portalAccess.clientId, senderUserId: session.user.id, senderType: 'client', body,
     })
+    const [client] = await tx.select({ name: lawFirmClients.fullName })
+      .from(lawFirmClients)
+      .where(and(eq(lawFirmClients.id, portalAccess.clientId), eq(lawFirmClients.tenantId, portalAccess.tenantId)))
+      .limit(1)
+    const recipients = await getFirmClientRecipients(tx, portalAccess.tenantId, portalAccess.clientId)
+    await notifyUsers(tx, {
+      tenantId: portalAccess.tenantId,
+      taskId: null,
+      userIds: recipients,
+      type: 'client.message',
+      title: `Nova mensagem de ${client?.name ?? 'um cliente'}`,
+      body: body.length > 140 ? `${body.slice(0, 140)}…` : body,
+    })
     return portalAccess
   })
   if (!access) redirect('/portal')
   revalidatePath('/portal')
   revalidatePath('/workspace/portal')
   redirect('/portal?result=message-sent')
+}
+
+export async function requestClientMeeting(formData: FormData) {
+  const session = await auth.api.getSession({ headers: await headers() })
+  if (!session?.user) redirect('/portal/entrar')
+  const subject = readValue(formData, 'subject', 120)
+  const note = readValue(formData, 'note', 500)
+  const preferredRaw = readValue(formData, 'preferredAt', 32)
+  if (!subject) redirect('/portal?result=invalid')
+  const preferred = preferredRaw ? new Date(preferredRaw) : null
+  if (preferred && Number.isNaN(preferred.getTime())) redirect('/portal?result=invalid')
+  const preferredLabel = preferred
+    ? new Intl.DateTimeFormat('pt-AO', { dateStyle: 'medium', timeStyle: 'short' }).format(preferred)
+    : null
+  const access = await db.transaction(async (tx) => {
+    await tx.execute(sql`select set_config('app.user_id', ${session.user.id}, true)`)
+    const [portalAccess] = await tx.select({ tenantId: lawFirmClientPortalAccess.tenantId, clientId: lawFirmClientPortalAccess.clientId })
+      .from(lawFirmClientPortalAccess)
+      .where(and(eq(lawFirmClientPortalAccess.userId, session.user.id), eq(lawFirmClientPortalAccess.status, 'active')))
+      .orderBy(desc(lawFirmClientPortalAccess.createdAt)).limit(1)
+    if (!portalAccess) return null
+    await setTenantContext(tx, session.user.id, portalAccess.tenantId)
+    const messageBody = `Pedido de reunião — ${subject}${preferredLabel ? ` · preferência ${preferredLabel}` : ''}${note ? `\n${note}` : ''}`
+    await tx.insert(lawFirmClientMessages).values({
+      tenantId: portalAccess.tenantId, clientId: portalAccess.clientId, senderUserId: session.user.id, senderType: 'client', body: messageBody,
+    })
+    const [client] = await tx.select({ name: lawFirmClients.fullName })
+      .from(lawFirmClients)
+      .where(and(eq(lawFirmClients.id, portalAccess.clientId), eq(lawFirmClients.tenantId, portalAccess.tenantId)))
+      .limit(1)
+    const recipients = await getFirmClientRecipients(tx, portalAccess.tenantId, portalAccess.clientId)
+    await notifyUsers(tx, {
+      tenantId: portalAccess.tenantId,
+      taskId: null,
+      userIds: recipients,
+      type: 'client.meeting',
+      title: `Pedido de reunião de ${client?.name ?? 'um cliente'}`,
+      body: `${subject}${preferredLabel ? ` · preferência ${preferredLabel}` : ''}`,
+    })
+    await tx.insert(lawFirmAuditLogs).values({
+      tenantId: portalAccess.tenantId, actorUserId: session.user.id, action: 'client.portal.meeting.requested', entityType: 'client', entityId: portalAccess.clientId, details: { subject, preferredAt: preferred?.toISOString() ?? null },
+    })
+    return portalAccess
+  })
+  if (!access) redirect('/portal')
+  revalidatePath('/portal')
+  revalidatePath('/workspace/portal')
+  revalidatePath('/workspace/notifications')
+  redirect('/portal?result=meeting-requested')
 }

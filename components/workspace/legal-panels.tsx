@@ -1,5 +1,5 @@
 import { CalendarDays, Check, CircleAlert, FileText, Plus, ShieldCheck, Trash2, UsersRound } from 'lucide-react'
-import { createCalendarEvent, createCase, createClient, deleteClient, updateCalendarEventStatus, updateCaseSchedule, updateCaseStatus, updateClient } from '@/app/workspace/legal/actions'
+import { createCalendarEvent, createCase, createClient, deleteClient, generateCaseSummary, updateCalendarEventStatus, updateCaseSchedule, updateCaseStatus, updateClient } from '@/app/workspace/legal/actions'
 
 export type ClientRecord = {
   id: string
@@ -79,6 +79,9 @@ const resultCopy: Record<string, string> = {
   'case-created': 'Processo aberto e associado à equipa responsável.',
   'case-updated': 'Estado do processo atualizado e registado na cronologia.',
   'schedule-updated': 'Prazos e audiências do processo atualizados.',
+  'summary-generated': 'Resumo do processo gerado e adicionado à cronologia.',
+  'summary-failed': 'Não foi possível gerar o resumo. Tente novamente dentro de momentos.',
+  'ai-not-configured': 'O resumo com IA ainda não está configurado neste ambiente. Defina AI_GATEWAY_API_KEY para ativar.',
   'event-created': 'Evento adicionado à agenda do escritório.',
   'event-updated': 'Estado do evento atualizado.',
   invalid: 'Verifique os campos obrigatórios e tente novamente.',
@@ -90,7 +93,7 @@ const resultCopy: Record<string, string> = {
 
 export function LegalResult({ result }: { result?: string }) {
   if (!result || !resultCopy[result]) return null
-  const error = ['invalid', 'error', 'client-has-records', 'case-error', 'case-unavailable', 'event-error'].includes(result)
+  const error = ['invalid', 'error', 'client-has-records', 'case-error', 'case-unavailable', 'event-error', 'summary-failed'].includes(result)
   const Icon = error ? CircleAlert : Check
   return <p className={`management-result${error ? ' management-result--error' : ''}`} role="status"><Icon size={15} />{resultCopy[result]}</p>
 }
@@ -176,6 +179,7 @@ export function CasesPanel({ cases, clients, members, result, canCreate }: { cas
             <details className="legal-timeline"><summary>Cronologia do processo <span>{item.events.length} registos</span></summary><ol>{item.events.map((event) => <li key={event.id}><span className="legal-timeline-dot" /><div><strong>{event.title}</strong><small>{dateTime(event.eventAt, true)}</small>{event.description && <p>{event.description}</p>}</div></li>)}{!item.events.length && <li className="legal-no-events">Sem eventos registados.</li>}</ol></details>
             {item.canUpdate && <form action={updateCaseStatus} className="legal-status-form"><input type="hidden" name="caseId" value={item.id} /><label className="management-label">Estado<select className="management-input" name="status" defaultValue={item.status}><option value="open">Em curso</option><option value="on_hold">Suspenso</option><option value="closed">Encerrado</option></select></label><button className="button-secondary" type="submit">Atualizar estado</button></form>}
             {item.canUpdate && <details className="form-advanced legal-schedule-edit"><summary><CalendarDays size={14} aria-hidden="true" /> Editar prazos e audiências</summary><form action={updateCaseSchedule} className="form-advanced-body"><input type="hidden" name="caseId" value={item.id} /><div className="legal-form-grid"><label className="management-label">Próxima audiência<input className="management-input" name="nextHearingAt" type="datetime-local" defaultValue={localInput(item.nextHearingAt)} /></label><label className="management-label">Próximo prazo<input className="management-input" name="nextDeadlineAt" type="datetime-local" defaultValue={localInput(item.nextDeadlineAt)} /></label></div><button className="button-secondary" type="submit">Guardar datas</button></form></details>}
+            {item.canUpdate && <form action={generateCaseSummary} className="legal-summary-form"><input type="hidden" name="caseId" value={item.id} /><button className="button-secondary" type="submit"><FileText size={14} aria-hidden="true" /> Gerar resumo (IA)</button><small>Resumo executivo na cronologia · pode demorar alguns segundos.</small></form>}
           </article>)}
         </div>
       </section>

@@ -111,6 +111,38 @@ export async function sendVerificationEmail(user: { name?: string | null; email:
   })
 }
 
+export async function sendClientReportEmail(report: {
+  to: string
+  clientName: string
+  firmName: string
+  portalUrl: string
+  cases: { reference: string; title: string; status: string; nextHearingAt: Date | null; nextDeadlineAt: Date | null }[]
+  documents: { title: string; updatedAt: Date }[]
+}): Promise<boolean> {
+  const dateLabel = (d: Date | null) => d ? new Intl.DateTimeFormat('pt-AO', { dateStyle: 'medium' }).format(d) : 'a definir'
+  const statusLabel = (s: string) => s === 'open' ? 'Em curso' : s === 'on_hold' ? 'Suspenso' : 'Concluído'
+  const caseLines = report.cases.length
+    ? report.cases.map((c) => `<strong>${escapeHtml(c.reference)}</strong> — ${escapeHtml(c.title)} (${statusLabel(c.status)}).<br/>Próxima audiência: ${dateLabel(c.nextHearingAt)} · Prazo seguinte: ${dateLabel(c.nextDeadlineAt)}`).join('<br/><br/>')
+    : 'Não há processos associados ao seu acesso neste momento.'
+  const docLines = report.documents.length
+    ? report.documents.map((d) => `${escapeHtml(d.title)} (atualizado em ${dateLabel(d.updatedAt)})`).join('<br/>')
+    : 'O escritório ainda não partilhou documentos novos.'
+  const html = renderLayout({
+    heading: `O seu acompanhamento jurídico — ${report.firmName}`,
+    greetingName: report.clientName,
+    paragraphs: [
+      'Este é o resumo periódico da sua área reservada. Pode consultar tudo em detalhe no portal do cliente.',
+      `<strong>Processos</strong><br/>${caseLines}`,
+      `<strong>Documentos partilhados</strong><br/>${docLines}`,
+    ],
+    ctaLabel: 'Abrir o portal do cliente',
+    ctaUrl: report.portalUrl,
+    footnote: 'Recebe este resumo porque tem acesso ao portal do cliente. A informação é confidencial e destinada apenas a si.',
+  })
+  const text = `Resumo periódico — ${report.firmName}\n\nProcessos:\n${report.cases.map((c) => `${c.reference} — ${c.title} (${statusLabel(c.status)}); audiência ${dateLabel(c.nextHearingAt)}; prazo ${dateLabel(c.nextDeadlineAt)}`).join('\n') || '— nenhum —'}\n\nDocumentos:\n${report.documents.map((d) => `${d.title} (${dateLabel(d.updatedAt)})`).join('\n') || '— nenhum —'}\n\nPortal: ${report.portalUrl}`
+  return sendEmail({ to: report.to, subject: `O seu acompanhamento jurídico — ${report.firmName}`, html, text })
+}
+
 export async function sendResetPasswordEmail(user: { name?: string | null; email: string }, url: string): Promise<boolean> {
   const html = renderLayout({
     heading: 'Redefinir a palavra-passe',
