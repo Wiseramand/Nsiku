@@ -11,6 +11,8 @@
     "test": "vitest run",
     "test:unit": "vitest run __tests__/auth __tests__/payments",
     "test:rls": "vitest run __tests__/rls",
+    "test:e2e": "playwright test",
+    "test:e2e:mobile": "playwright test --project=mobile",
     "seed": "tsx scripts/seed-dev.ts"
   },
   "dependencies": {
@@ -51,6 +53,7 @@
     "ws": "^8.23.2"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.0",
     "@tailwindcss/postcss": "^4.3.3",
     "@types/node": "^24",
     "@types/pg": "^8.23.1",

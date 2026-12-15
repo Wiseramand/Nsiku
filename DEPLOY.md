@@ -143,8 +143,8 @@ curl -H "Authorization: Bearer $CRON_SECRET" https://<o-seu-dominio>/api/cron/su
 
 ## 9. Operação contínua
 
-- **Backups:** activar retenção/PITR no Neon conforme o plano contratado; testar
-  um restore num branch antes do lançamento.
+- **Backups:** seguir [BACKUP.md](BACKUP.md) — PITR Neon (validado por ensaio em
+  2026-12-15) + exportação lógica; manter o branch de produção sem TTL.
 - **Monitorização:** Sentry (opcional) + logs da Vercel; alertas de falha de cron.
 - **Actualizações:** novas migrações via `scripts/apply-sql-migrations.mjs`
   (idempotente, salta as já aplicadas e o seed de dev).
