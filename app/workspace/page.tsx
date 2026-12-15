@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
-import { and, eq, isNull, sql } from 'drizzle-orm'
+import { and, desc, eq, isNull, sql } from 'drizzle-orm'
 import { LeaveSessionButton } from '@/components/auth/leave-session-button'
 import { FirmSetupForm } from '@/components/auth/firm-setup-form'
 import { ActionDashboard } from '@/components/workspace/action-dashboard'
@@ -73,7 +73,7 @@ export default async function WorkspacePage() {
     )
   }
 
-  // Buscar subscrição ativa do escritório
+  // Subscrição mais recente do escritório (qualquer estado: pending/active/cancelled)
   const [subscription] = await db
     .select({
       planId: nsikuFirmSubscriptions.planId,
@@ -83,22 +83,56 @@ export default async function WorkspacePage() {
     })
     .from(nsikuFirmSubscriptions)
     .innerJoin(nsikuPlans, eq(nsikuPlans.id, nsikuFirmSubscriptions.planId))
-    .where(and(
-      eq(nsikuFirmSubscriptions.firmId, firm.id),
-      eq(nsikuFirmSubscriptions.status, 'active'),
-    ))
+    .where(eq(nsikuFirmSubscriptions.firmId, firm.id))
+    .orderBy(desc(nsikuFirmSubscriptions.createdAt))
     .limit(1)
 
-  // Calcular dias restantes
+  // Estado da subscrição + dias restantes (apenas para planos ativos/em teste)
   let daysRemaining: number | null = null
-  let subscriptionStatus: 'active' | 'expiring-soon' | 'trial' | null = null
-  
-  if (subscription?.currentPeriodEnd) {
-    const now = new Date()
-    const remaining = Math.ceil((subscription.currentPeriodEnd.getTime() - now.getTime()) / (1000 * 60 * 60 * 24))
-    daysRemaining = Math.max(0, remaining)
-    subscriptionStatus = subscription.status === 'trial' ? 'trial' : remaining <= 7 ? 'expiring-soon' : 'active'
+  let subscriptionState: 'active' | 'expiring-soon' | 'trial' | 'pending' | 'cancelled' | null = null
+
+  if (subscription) {
+    if (subscription.status === 'pending') {
+      subscriptionState = 'pending'
+    } else if (subscription.status === 'cancelled') {
+      subscriptionState = 'cancelled'
+    } else {
+      // active ou trial
+      if (subscription.currentPeriodEnd) {
+        const remaining = Math.ceil((subscription.currentPeriodEnd.getTime() - Date.now()) / (1000 * 60 * 60 * 24))
+        daysRemaining = Math.max(0, remaining)
+        subscriptionState = subscription.status === 'trial' ? 'trial' : remaining <= 7 ? 'expiring-soon' : 'active'
+      } else {
+        subscriptionState = subscription.status === 'trial' ? 'trial' : 'active'
+      }
+    }
   }
+
+  const subscriptionLabel = !subscription
+    ? 'Plano não configurado'
+    : subscriptionState === 'trial' ? 'Período de teste'
+    : subscriptionState === 'expiring-soon' ? 'Expirando em breve'
+    : subscriptionState === 'pending' ? 'A aguardar pagamento'
+    : subscriptionState === 'cancelled' ? 'Subscrição cancelada'
+    : 'Plano ativo'
+
+  const isAmber = subscriptionState === 'expiring-soon' || subscriptionState === 'pending'
+  const isCancelled = subscriptionState === 'cancelled'
+  const panelBg = isCancelled ? '#f6f3ee' : isAmber ? '#fffae6' : '#f0f8f4'
+  const panelBorder = isCancelled ? '#e2dccc' : isAmber ? '#e6d5af' : '#c8e6d7'
+  const panelHeader = subscriptionState === 'pending' ? 'Pedido pendente'
+    : isCancelled ? 'Subscrição cancelada'
+    : subscriptionState === 'trial' ? 'Período de teste'
+    : 'Subscrição Ativa'
+  const panelDetail = subscriptionState === 'pending'
+    ? 'A aguardar confirmação do pagamento pela equipa NSIKU.'
+    : isCancelled
+    ? 'O plano foi cancelado. Contacte a equipa NSIKU para reativar.'
+    : daysRemaining !== null && daysRemaining > 0
+    ? `${daysRemaining} ${daysRemaining === 1 ? 'dia restante' : 'dias restantes'}`
+    : daysRemaining === 0
+    ? 'Expira hoje'
+    : 'Plano ativo.'
 
   const dashboard = await getActionDashboard({
     userId: context.session.user.id,
@@ -114,25 +148,19 @@ export default async function WorkspacePage() {
         <span className="date-chip">LUANDA, ANGOLA</span>
       </div>
       <section className="welcome-panel">
-        <div className="welcome-copy"><span className="welcome-kicker">ESPAÇO DE TRABALHO</span><h2>{firm.name}</h2><p>Uma base segura para gerir o trabalho e a informação do seu escritório.</p><div className="welcome-status"><span className="status-indicator" /> Espaço ativo <span className="status-divider">·</span> {subscription ? (subscriptionStatus === 'trial' ? 'Período de teste' : subscriptionStatus === 'expiring-soon' ? 'Expirando em breve' : 'Plano ativo') : 'Plano não configurado'}</div></div>
+        <div className="welcome-copy"><span className="welcome-kicker">ESPAÇO DE TRABALHO</span><h2>{firm.name}</h2><p>Uma base segura para gerir o trabalho e a informação do seu escritório.</p><div className="welcome-status"><span className="status-indicator" /> Espaço ativo <span className="status-divider">·</span> {subscriptionLabel}</div></div>
         <div className="welcome-seal" aria-hidden="true"><span>NS</span><i /></div>
       </section>
       {subscription && (
-        <section className="subscription-panel" style={{ background: subscriptionStatus === 'expiring-soon' ? '#fffae6' : '#f0f8f4', border: `1px solid ${subscriptionStatus === 'expiring-soon' ? '#e6d5af' : '#c8e6d7'}`, borderRadius: 8, padding: 16, marginBottom: 24 }}>
+        <section className="subscription-panel" style={{ background: panelBg, border: `1px solid ${panelBorder}`, borderRadius: 8, padding: 16, marginBottom: 24 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 16, flexWrap: 'wrap' }}>
             <div>
-              <span style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.08em', textTransform: 'uppercase', color: '#8a867c' }}>Subscrição Ativa</span>
+              <span style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.08em', textTransform: 'uppercase', color: '#8a867c' }}>{panelHeader}</span>
               <h3 style={{ margin: '8px 0 0', fontSize: 20, fontWeight: 600 }}>{subscription.planName}</h3>
-              <p style={{ margin: '4px 0 0', fontSize: 13, color: '#7e7b73' }}>
-                {daysRemaining !== null && daysRemaining > 0
-                  ? `${daysRemaining} dias restantes`
-                  : daysRemaining === 0
-                  ? 'Expira hoje'
-                  : 'Expirado'}
-              </p>
+              <p style={{ margin: '4px 0 0', fontSize: 13, color: '#7e7b73' }}>{panelDetail}</p>
             </div>
             {context.workspace?.roleCode === 'firm_admin' && (
-              <Link href="/workspace/billing" className="button-secondary" style={{ display: 'inline-flex', alignItems: 'center', gap: 8, minHeight: 36, padding: '0 14px', fontSize: 12, fontWeight: 600, textDecoration: 'none', background: '#fffefa', border: `1px solid ${subscriptionStatus === 'expiring-soon' ? '#e6d5af' : '#c8e6d7'}`, borderRadius: 4, color: '#7e7b73' }}>
+              <Link href="/workspace/billing" className="button-secondary" style={{ display: 'inline-flex', alignItems: 'center', gap: 8, minHeight: 36, padding: '0 14px', fontSize: 12, fontWeight: 600, textDecoration: 'none', background: '#fffefa', border: `1px solid ${panelBorder}`, borderRadius: 4, color: '#7e7b73' }}>
                 Gerir plano
                 <span aria-hidden="true">→</span>
               </Link>

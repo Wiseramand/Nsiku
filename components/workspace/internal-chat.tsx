@@ -58,7 +58,7 @@ export function InternalChat({ currentUserId, conversations, selectedConversatio
         </div>
 
         <details className="chat-create-panel" open={!conversations.length}>
-          <summary><span><Plus size={15} aria-hidden="true" /> Criar grupo</span><span className="chat-create-count">{contacts.length} pessoas</span></summary>
+          <summary><span><Plus size={15} aria-hidden="true" /> Criar grupo</span><span className="chat-create-count">{contacts.length} {contacts.length === 1 ? 'pessoa' : 'pessoas'}</span></summary>
           <form action={createChatGroup} className="chat-create-form">
             <label htmlFor="chat-group-name">Nome do grupo</label>
             <input id="chat-group-name" name="name" type="text" placeholder="Ex.: Equipa de contencioso" minLength={2} maxLength={80} required />

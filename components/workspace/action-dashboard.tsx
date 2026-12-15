@@ -84,7 +84,7 @@ export function ActionDashboard({ data, firstName }: { data: ActionDashboard; fi
           <div className="action-inbox">
             <span className="action-inbox-icon"><Inbox size={18} aria-hidden="true" /></span>
             <div>
-              <strong>{data.unreadNotifications > 0 ? `${data.unreadNotifications} notificações por ler` : 'Caixa de entrada em dia'}</strong>
+              <strong>{data.unreadNotifications > 0 ? `${data.unreadNotifications} ${data.unreadNotifications === 1 ? 'notificação por ler' : 'notificações por ler'}` : 'Caixa de entrada em dia'}</strong>
               <Link href="/workspace/notifications">Ver notificações</Link>
             </div>
           </div>

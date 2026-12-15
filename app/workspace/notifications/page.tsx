@@ -5,6 +5,7 @@ import { WorkspaceShell } from '@/components/workspace/workspace-shell'
 import { db } from '@/lib/db'
 import { lawFirmNotifications } from '@/lib/db/schema'
 import { requireWorkspacePermission } from '@/lib/workspace-context'
+import { deleteNotification, markAllNotificationsRead } from './actions'
 
 export const metadata = { title: 'Notificações | NSIKU' }
 
@@ -36,7 +37,7 @@ export default async function NotificationsPage() {
           <p>Acompanhe tarefas, mensagens e atualizações do seu espaço de trabalho.</p>
         </div>
         <span className="date-chip">
-          {unreadCount > 0 ? `${unreadCount} não lidas` : 'Tudo lido'}
+          {unreadCount > 0 ? `${unreadCount} ${unreadCount === 1 ? 'não lida' : 'não lidas'}` : 'Tudo lido'}
         </span>
       </div>
 
@@ -52,21 +53,24 @@ export default async function NotificationsPage() {
             {unreadCount > 0 && (
               <div style={{ padding: '12px 20px', borderBottom: '1px solid #f0ece3', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <span style={{ fontSize: 11, fontWeight: 600, color: '#85837d' }}>
-                  {unreadCount} não lidas
+                  {unreadCount} {unreadCount === 1 ? 'não lida' : 'não lidas'}
                 </span>
-                <button
-                  style={{
-                    background: 'none',
-                    border: 'none',
-                    cursor: 'pointer',
-                    fontSize: 11,
-                    color: '#987944',
-                    textDecoration: 'underline',
-                    fontWeight: 600,
-                  }}
-                >
-                  Marcar todas como lidas
-                </button>
+                <form action={markAllNotificationsRead}>
+                  <button
+                    type="submit"
+                    style={{
+                      background: 'none',
+                      border: 'none',
+                      cursor: 'pointer',
+                      fontSize: 11,
+                      color: '#987944',
+                      textDecoration: 'underline',
+                      fontWeight: 600,
+                    }}
+                  >
+                    Marcar todas como lidas
+                  </button>
+                </form>
               </div>
             )}
 
@@ -109,20 +113,25 @@ export default async function NotificationsPage() {
                     }).format(notification.createdAt)}
                   </small>
                 </div>
-                <button
-                  style={{
-                    background: 'none',
-                    border: 'none',
-                    cursor: 'pointer',
-                    padding: '4px',
-                    color: '#d8d4c8',
-                    display: 'flex',
-                    alignItems: 'center',
-                  }}
-                  title="Remover notificação"
-                >
-                  <Trash2 size={16} />
-                </button>
+                <form action={deleteNotification}>
+                  <input type="hidden" name="notificationId" value={notification.id} />
+                  <button
+                    type="submit"
+                    style={{
+                      background: 'none',
+                      border: 'none',
+                      cursor: 'pointer',
+                      padding: '4px',
+                      color: '#d8d4c8',
+                      display: 'flex',
+                      alignItems: 'center',
+                    }}
+                    title="Remover notificação"
+                    aria-label="Remover notificação"
+                  >
+                    <Trash2 size={16} />
+                  </button>
+                </form>
               </article>
             ))}
           </div>

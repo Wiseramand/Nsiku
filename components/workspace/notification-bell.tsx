@@ -109,7 +109,7 @@ export function NotificationBell({ tenantId, userId, userName }: NotificationBel
           justifyContent: 'center',
         }}
         aria-label="Notificações"
-        title={unreadCount > 0 ? `${unreadCount} notificações não lidas` : 'Notificações'}
+        title={unreadCount > 0 ? `${unreadCount} ${unreadCount === 1 ? 'notificação não lida' : 'notificações não lidas'}` : 'Notificações'}
       >
         <Bell
           size={20}

@@ -45,7 +45,7 @@ export function FirmsConsole({ firms }: { firms: Firm[] }) {
                       color: f.daysRemaining <= 7 ? '#c8384a' : '#7e7b73',
                       fontWeight: f.daysRemaining <= 7 ? 600 : 400
                     }}>
-                      {f.daysRemaining} dias
+                      {f.daysRemaining} {f.daysRemaining === 1 ? 'dia' : 'dias'}
                     </span>
                   ) : (
                     <span style={{ color: '#d8d4c8' }}>—</span>

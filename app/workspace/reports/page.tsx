@@ -1,4 +1,4 @@
-import { eq, sql } from 'drizzle-orm'
+import { and, eq, sql } from 'drizzle-orm'
 import { notFound } from 'next/navigation'
 import { BarChart3, BriefcaseBusiness, Clock, Coins, UsersRound } from 'lucide-react'
 import { ManagementHeading } from '@/components/workspace/management-panels'
@@ -10,9 +10,11 @@ import {
   lawFirmCorrespondence,
   lawFirmFinancialRecords,
   lawFirmMemberships,
+  lawFirmRoles,
   lawFirmTimeEntries,
   user as userTable,
 } from '@/lib/db/schema'
+import { defaultRoles } from '@/lib/permissions'
 import { requireWorkspacePermission } from '@/lib/workspace-context'
 
 export const metadata = { title: 'Relatórios e Produtividade | NSIKU' }
@@ -33,7 +35,7 @@ export default async function ReportsPage() {
       tx.select({ status: lawFirmCases.status, areaOfLaw: lawFirmCases.areaOfLaw, assignedLawyerId: lawFirmCases.assignedLawyerId }).from(lawFirmCases).where(eq(lawFirmCases.tenantId, tenantId)),
       tx.select({ recordType: lawFirmFinancialRecords.recordType, amount: lawFirmFinancialRecords.amount, status: lawFirmFinancialRecords.status }).from(lawFirmFinancialRecords).where(eq(lawFirmFinancialRecords.tenantId, tenantId)),
       tx.select({ userId: lawFirmTimeEntries.userId, durationMinutes: lawFirmTimeEntries.durationMinutes, hourlyRate: lawFirmTimeEntries.hourlyRate, status: lawFirmTimeEntries.status, billable: lawFirmTimeEntries.billable }).from(lawFirmTimeEntries).where(eq(lawFirmTimeEntries.tenantId, tenantId)),
-      tx.select({ userId: lawFirmMemberships.userId, name: userTable.name, role: lawFirmMemberships.role }).from(lawFirmMemberships).innerJoin(userTable, eq(userTable.id, lawFirmMemberships.userId)).where(eq(lawFirmMemberships.tenantId, tenantId)),
+      tx.select({ userId: lawFirmMemberships.userId, name: userTable.name, role: lawFirmMemberships.role, roleName: lawFirmRoles.name }).from(lawFirmMemberships).innerJoin(userTable, eq(userTable.id, lawFirmMemberships.userId)).leftJoin(lawFirmRoles, and(eq(lawFirmRoles.code, lawFirmMemberships.role), eq(lawFirmRoles.tenantId, tenantId))).where(eq(lawFirmMemberships.tenantId, tenantId)),
       tx.select({ direction: lawFirmCorrespondence.direction, status: lawFirmCorrespondence.status }).from(lawFirmCorrespondence).where(eq(lawFirmCorrespondence.tenantId, tenantId)),
     ])
 
@@ -160,10 +162,10 @@ export default async function ReportsPage() {
                   <div key={member.userId} className="management-record" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
                     <div>
                       <strong>{member.name}</strong>
-                      <small style={{ display: 'block', color: 'var(--text-muted, #64748b)' }}>{member.role}</small>
+                      <small style={{ display: 'block', color: 'var(--text-muted, #64748b)' }}>{member.roleName ?? defaultRoles.find((r) => r.code === member.role)?.name ?? member.role}</small>
                     </div>
                     <div style={{ display: 'flex', gap: '0.5rem' }}>
-                      <span className="management-status">{member.memberCases} ativos</span>
+                      <span className="management-status">{member.memberCases} {member.memberCases === 1 ? 'ativo' : 'ativos'}</span>
                       <span className="management-status">{Math.floor(member.memberMinutes / 60)}h {String(member.memberMinutes % 60).padStart(2, '0')}m</span>
                     </div>
                   </div>
