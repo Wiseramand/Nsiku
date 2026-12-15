@@ -277,6 +277,44 @@ export async function updateCaseStatus(formData: FormData) {
   redirect('/workspace/cases?result=case-updated')
 }
 
+export async function updateCaseSchedule(formData: FormData) {
+  const context = await requireWorkspacePermission('cases.update')
+  const id = value(formData, 'caseId', 36)
+  if (!uuidPattern.test(id)) redirect('/workspace/cases?result=invalid')
+  const hearingInput = value(formData, 'nextHearingAt', 40)
+  const deadlineInput = value(formData, 'nextDeadlineAt', 40)
+  const nextHearingAt = parseDateTime(hearingInput)
+  const nextDeadlineAt = parseDateTime(deadlineInput)
+  if ((hearingInput && !nextHearingAt) || (deadlineInput && !nextDeadlineAt)) redirect('/workspace/cases?result=invalid')
+  try {
+    await db.transaction(async (tx) => {
+      const tenantId = context.workspace.tenantId
+      const actorId = context.session.user.id
+      await setTenantContext(tx, actorId, tenantId)
+      const [legalCase] = await tx.select().from(lawFirmCases).where(and(
+        eq(lawFirmCases.id, id), eq(lawFirmCases.tenantId, tenantId),
+      )).limit(1)
+      if (!legalCase || !(await hasCaseAccess(tx, tenantId, actorId, id, legalCase.assignedLawyerId, context.permissions))) throw new Error('case-unavailable')
+      await tx.update(lawFirmCases).set({ nextHearingAt, nextDeadlineAt, updatedAt: new Date() }).where(and(
+        eq(lawFirmCases.id, id), eq(lawFirmCases.tenantId, tenantId),
+      ))
+      const fmt = (d: Date | null) => d ? new Intl.DateTimeFormat('pt-AO', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(d) : 'não definido'
+      await tx.insert(lawFirmCaseEvents).values({
+        tenantId, caseId: id, eventType: 'case.schedule', title: 'Prazos e audiências atualizados',
+        description: `Audiência: ${fmt(nextHearingAt)} · Prazo: ${fmt(nextDeadlineAt)}`,
+        createdBy: actorId,
+      })
+      await audit(tx, context, 'case.schedule', 'case', id, { nextHearingAt, nextDeadlineAt })
+    })
+  } catch {
+    redirect('/workspace/cases?result=case-unavailable')
+  }
+  revalidatePath('/workspace/cases')
+  revalidatePath('/workspace/calendar')
+  revalidatePath('/portal')
+  redirect('/workspace/cases?result=schedule-updated')
+}
+
 export async function createCalendarEvent(formData: FormData) {
   const context = await requireWorkspacePermission('calendar.manage')
   const title = value(formData, 'title', 180)

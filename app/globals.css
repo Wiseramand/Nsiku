@@ -962,6 +962,10 @@ a { color: inherit; }
 .legal-no-events { padding: 7px 0; color: #999487; font-size: 8px; }
 .legal-status-form { display: flex; align-items: flex-end; gap: 9px; margin-top: 12px; padding-top: 10px; border-top: 1px solid #f0eee8; }
 .legal-status-form .management-label { max-width: 180px; flex: 1; }
+.legal-schedule-edit { margin-top: 10px; }
+.legal-schedule-edit[open] > summary svg { transform: none; }
+.legal-schedule-edit .form-advanced-body { gap: 10px; }
+.legal-schedule-edit button { align-self: flex-start; }
 .legal-event-card { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 13px; }
 .legal-event-date { display: flex; flex-direction: column; gap: 5px; padding: 10px; border: 1px solid #eee9dd; border-radius: 3px; background: #faf8f2; }
 .legal-event-date span { color: #937b4a; font-size: 7px; font-weight: 700; letter-spacing: .09em; }

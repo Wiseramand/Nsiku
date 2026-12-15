@@ -1,5 +1,5 @@
 import { CalendarDays, Check, CircleAlert, FileText, Plus, ShieldCheck, Trash2, UsersRound } from 'lucide-react'
-import { createCalendarEvent, createCase, createClient, deleteClient, updateCalendarEventStatus, updateCaseStatus, updateClient } from '@/app/workspace/legal/actions'
+import { createCalendarEvent, createCase, createClient, deleteClient, updateCalendarEventStatus, updateCaseSchedule, updateCaseStatus, updateClient } from '@/app/workspace/legal/actions'
 
 export type ClientRecord = {
   id: string
@@ -62,6 +62,12 @@ const dateTime = (date: Date | null, includeTime = false) => date
   ? new Intl.DateTimeFormat('pt-AO', includeTime ? { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' } : { day: '2-digit', month: 'short', year: 'numeric' }).format(date)
   : 'Não definido'
 
+const localInput = (date: Date | null) => {
+  if (!date) return ''
+  const p = (n: number) => String(n).padStart(2, '0')
+  return `${date.getFullYear()}-${p(date.getMonth() + 1)}-${p(date.getDate())}T${p(date.getHours())}:${p(date.getMinutes())}`
+}
+
 const clientStatusLabel: Record<string, string> = { active: 'ATIVO', inactive: 'INATIVO', suspended: 'SUSPENSO' }
 const caseStatus: Record<string, string> = { open: 'Em curso', on_hold: 'Suspenso', closed: 'Encerrado' }
 const eventType: Record<string, string> = { hearing: 'Audiência', meeting: 'Reunião', deadline: 'Prazo', appointment: 'Atendimento', reminder: 'Lembrete' }
@@ -72,6 +78,7 @@ const resultCopy: Record<string, string> = {
   'client-has-records': 'Não foi possível excluir: o cliente tem processos, documentos, eventos ou registos financeiros associados. Altere o estado para Inativo ou Suspenso.',
   'case-created': 'Processo aberto e associado à equipa responsável.',
   'case-updated': 'Estado do processo atualizado e registado na cronologia.',
+  'schedule-updated': 'Prazos e audiências do processo atualizados.',
   'event-created': 'Evento adicionado à agenda do escritório.',
   'event-updated': 'Estado do evento atualizado.',
   invalid: 'Verifique os campos obrigatórios e tente novamente.',
@@ -168,6 +175,7 @@ export function CasesPanel({ cases, clients, members, result, canCreate }: { cas
             {item.members.length > 0 && <p className="legal-collaborators"><UsersRound aria-hidden="true" /> {item.members.map(({ name }) => name).join(' · ')}</p>}
             <details className="legal-timeline"><summary>Cronologia do processo <span>{item.events.length} registos</span></summary><ol>{item.events.map((event) => <li key={event.id}><span className="legal-timeline-dot" /><div><strong>{event.title}</strong><small>{dateTime(event.eventAt, true)}</small>{event.description && <p>{event.description}</p>}</div></li>)}{!item.events.length && <li className="legal-no-events">Sem eventos registados.</li>}</ol></details>
             {item.canUpdate && <form action={updateCaseStatus} className="legal-status-form"><input type="hidden" name="caseId" value={item.id} /><label className="management-label">Estado<select className="management-input" name="status" defaultValue={item.status}><option value="open">Em curso</option><option value="on_hold">Suspenso</option><option value="closed">Encerrado</option></select></label><button className="button-secondary" type="submit">Atualizar estado</button></form>}
+            {item.canUpdate && <details className="form-advanced legal-schedule-edit"><summary><CalendarDays size={14} aria-hidden="true" /> Editar prazos e audiências</summary><form action={updateCaseSchedule} className="form-advanced-body"><input type="hidden" name="caseId" value={item.id} /><div className="legal-form-grid"><label className="management-label">Próxima audiência<input className="management-input" name="nextHearingAt" type="datetime-local" defaultValue={localInput(item.nextHearingAt)} /></label><label className="management-label">Próximo prazo<input className="management-input" name="nextDeadlineAt" type="datetime-local" defaultValue={localInput(item.nextDeadlineAt)} /></label></div><button className="button-secondary" type="submit">Guardar datas</button></form></details>}
           </article>)}
         </div>
       </section>

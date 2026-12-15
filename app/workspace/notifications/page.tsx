@@ -1,4 +1,4 @@
-import { desc, eq, isNull } from 'drizzle-orm'
+import { and, desc, eq, sql } from 'drizzle-orm'
 import { notFound } from 'next/navigation'
 import { Bell, Trash2 } from 'lucide-react'
 import { WorkspaceShell } from '@/components/workspace/workspace-shell'
@@ -11,12 +11,19 @@ export const metadata = { title: 'Notificações | NSIKU' }
 export default async function NotificationsPage() {
   const context = await requireWorkspacePermission('dashboard.read')
 
-  const allNotifications = await db
-    .select()
-    .from(lawFirmNotifications)
-    .where(eq(lawFirmNotifications.userId, context.session.user.id))
-    .orderBy(desc(lawFirmNotifications.createdAt))
-    .limit(100)
+  const allNotifications = await db.transaction(async (tx) => {
+    await tx.execute(sql`select set_config('app.user_id', ${context.session.user.id}, true)`)
+    await tx.execute(sql`select set_config('app.tenant_id', ${context.workspace.tenantId}, true)`)
+    return tx
+      .select()
+      .from(lawFirmNotifications)
+      .where(and(
+        eq(lawFirmNotifications.tenantId, context.workspace.tenantId),
+        eq(lawFirmNotifications.userId, context.session.user.id),
+      ))
+      .orderBy(desc(lawFirmNotifications.createdAt))
+      .limit(100)
+  })
 
   const unreadCount = allNotifications.filter(n => !n.readAt).length
 
