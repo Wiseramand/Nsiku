@@ -4,7 +4,7 @@ import { notFound } from 'next/navigation'
 import { CheckCircle2 } from 'lucide-react'
 import { WorkspaceShell } from '@/components/workspace/workspace-shell'
 import { db } from '@/lib/db'
-import { lawFirmCases, lawFirmDocuments, lawFirmInvitations, lawFirmMemberships, nsikuFirmProfiles } from '@/lib/db/schema'
+import { lawFirmCases, lawFirmDocuments, lawFirmInvitations, lawFirmMemberships, lawFirms, nsikuFirmProfiles } from '@/lib/db/schema'
 import { setTenantContext } from '@/lib/tasks'
 import { requireWorkspacePermission } from '@/lib/workspace-context'
 import { saveFirmProfile } from './actions'
@@ -18,14 +18,16 @@ export default async function OnboardingPage({ searchParams }: { searchParams: P
   const { result } = await searchParams
   const tenantId = context.workspace.tenantId
 
-  const { profile, memberCount, pendingInvites, caseCount, documentCount } = await db.transaction(async (tx) => {
+  const { firmRow, profile, memberCount, pendingInvites, caseCount, documentCount } = await db.transaction(async (tx) => {
     await setTenantContext(tx, context.session.user.id, tenantId)
+    const [firmRow] = await tx.select({ name: lawFirms.name, nif: lawFirms.nif, email: lawFirms.email, phone: lawFirms.phone, address: lawFirms.address, website: lawFirms.website }).from(lawFirms).where(eq(lawFirms.id, tenantId)).limit(1)
     const [profile] = await tx.select().from(nsikuFirmProfiles).where(eq(nsikuFirmProfiles.firmId, tenantId)).limit(1)
     const [members] = await tx.select({ n: count() }).from(lawFirmMemberships).where(eq(lawFirmMemberships.tenantId, tenantId))
     const [invites] = await tx.select({ n: count() }).from(lawFirmInvitations).where(eq(lawFirmInvitations.tenantId, tenantId))
     const [cases] = await tx.select({ n: count() }).from(lawFirmCases).where(eq(lawFirmCases.tenantId, tenantId))
     const [documents] = await tx.select({ n: count() }).from(lawFirmDocuments).where(eq(lawFirmDocuments.tenantId, tenantId))
     return {
+      firmRow,
       profile,
       memberCount: Number(members?.n ?? 0),
       pendingInvites: Number(invites?.n ?? 0),
@@ -35,7 +37,8 @@ export default async function OnboardingPage({ searchParams }: { searchParams: P
   })
 
   // Conclusão detetada automaticamente a partir dos dados reais do escritório.
-  const profileDone = Boolean(profile?.legalName && (profile.contactEmail || profile.phone || profile.nif))
+  // O perfil institucional canónico vive em law_firms (partilhado com a página "Perfil do escritório").
+  const profileDone = Boolean(firmRow?.name && (firmRow.email || firmRow.phone || firmRow.nif))
   const teamDone = memberCount >= 2
   const caseDone = caseCount >= 1
   const documentDone = documentCount >= 1
@@ -70,11 +73,11 @@ export default async function OnboardingPage({ searchParams }: { searchParams: P
       </section>
       <section className="support-card" id="perfil"><div className="support-card-heading"><div><span className="eyebrow">IDENTIDADE INSTITUCIONAL</span><h2>Perfil do escritório</h2></div></div>
         <form action={saveFirmProfile} className="support-form onboarding-form">
-          <label>Denominação legal<input name="legalName" defaultValue={profile?.legalName || firm.name} required maxLength={180} /></label>
-          <div className="support-form-row"><label>NIF<input name="nif" defaultValue={profile?.nif ?? ''} maxLength={40} /></label><label>Província<input name="province" defaultValue={profile?.province ?? ''} maxLength={80} placeholder="Luanda" /></label></div>
-          <div className="support-form-row"><label>Telefone<input name="phone" defaultValue={profile?.phone ?? ''} maxLength={40} /></label><label>E-mail de contacto<input type="email" name="contactEmail" defaultValue={profile?.contactEmail ?? ''} maxLength={254} /></label></div>
-          <label>Morada<input name="address" defaultValue={profile?.address ?? ''} maxLength={240} /></label>
-          <label>Website<input type="url" name="website" defaultValue={profile?.website ?? ''} maxLength={200} placeholder="https://" /></label>
+          <label>Denominação legal<input name="legalName" defaultValue={firmRow?.name || firm.name} required maxLength={180} /></label>
+          <div className="support-form-row"><label>NIF<input name="nif" defaultValue={firmRow?.nif ?? ''} maxLength={40} /></label><label>Província<input name="province" defaultValue={profile?.province ?? ''} maxLength={80} placeholder="Luanda" /></label></div>
+          <div className="support-form-row"><label>Telefone<input name="phone" defaultValue={firmRow?.phone ?? ''} maxLength={40} /></label><label>E-mail de contacto<input type="email" name="contactEmail" defaultValue={firmRow?.email ?? ''} maxLength={254} /></label></div>
+          <label>Morada<input name="address" defaultValue={firmRow?.address ?? ''} maxLength={240} /></label>
+          <label>Website<input type="url" name="website" defaultValue={firmRow?.website ?? ''} maxLength={200} placeholder="https://" /></label>
           <button className="button-primary" disabled={!canEdit}>{canEdit ? 'Guardar perfil' : 'Apenas leitura para este perfil'}</button>
         </form>
       </section>
