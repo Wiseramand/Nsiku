@@ -28,6 +28,8 @@ async function applyMigrations() {
     const migrationsDir = './lib/db/migrations';
     const files = readdirSync(migrationsDir)
       .filter(f => f.endsWith('.sql'))
+      // Seed de desenvolvimento — nunca aplicar em produção
+      .filter(f => f !== '0012_seed_development.sql')
       .sort();
     
     console.log(`ðŸ“‹ Encontradas ${files.length} migraÃ§Ãµes\n`);
