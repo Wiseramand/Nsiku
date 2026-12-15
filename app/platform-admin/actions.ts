@@ -2,23 +2,15 @@
 
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
-import { and, countDistinct, eq } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
 import { db } from '@/lib/db'
 import { nsikuFirmSubscriptions, nsikuPaymentTransactions, nsikuPlatformAuditLogs, nsikuPlans, nsikuPromotions } from '@/lib/db/schema'
 import { requirePlatformAdmin } from '@/lib/platform-admin'
+import { activateConfirmedPayment } from '@/lib/payments/activation'
 
 const planModules = ['cases', 'clients', 'documents', 'finance', 'calendar', 'tasks', 'portal', 'intelligence'] as const
 const planIdPattern = /^[a-z0-9][a-z0-9-]{1,47}$/
 const promotionCodePattern = /^[A-Z0-9][A-Z0-9-]{1,31}$/
-
-function addBillingPeriod(start: Date, interval: string) {
-  const end = new Date(start)
-  const day = end.getDate()
-  if (interval === 'annual') end.setFullYear(end.getFullYear() + 1)
-  else end.setMonth(end.getMonth() + 1)
-  if (end.getDate() !== day) end.setDate(0)
-  return end
-}
 
 function field(formData: FormData, key: string, maxLength = 300) {
   return String(formData.get(key) ?? '').trim().slice(0, maxLength)
@@ -198,34 +190,11 @@ export async function reviewManualPayment(formData: FormData) {
 
       const now = new Date()
       if (decision === 'confirm') {
-        if (subscription.promotionId) {
-          const [promotion] = await tx.select().from(nsikuPromotions)
-            .where(and(eq(nsikuPromotions.id, subscription.promotionId), eq(nsikuPromotions.status, 'active')))
-            .limit(1).for('update')
-          if (!promotion || (promotion.startsAt && promotion.startsAt > now) || (promotion.endsAt && promotion.endsAt <= now)) {
-            throw new Error('promotion-no-longer-valid')
-          }
-          if (promotion.maxFirms) {
-            const [usage] = await tx.select({ total: countDistinct(nsikuFirmSubscriptions.firmId) })
-              .from(nsikuFirmSubscriptions)
-              .where(and(
-                eq(nsikuFirmSubscriptions.promotionId, promotion.id),
-                eq(nsikuFirmSubscriptions.status, 'active'),
-              ))
-            if ((usage?.total ?? 0) >= promotion.maxFirms) throw new Error('promotion-cap-reached')
-          }
-        }
-
-        const currentPeriodEnd = addBillingPeriod(now, subscription.billingInterval)
-        await tx.update(nsikuFirmSubscriptions).set({
-          status: 'active', currentPeriodStart: now, currentPeriodEnd, updatedAt: now,
-        }).where(and(eq(nsikuFirmSubscriptions.id, subscription.id), eq(nsikuFirmSubscriptions.firmId, payment.firmId)))
-        await tx.update(nsikuPaymentTransactions).set({
-          status: 'confirmed', verifiedBy: admin.id, verifiedAt: now, updatedAt: now,
-        }).where(eq(nsikuPaymentTransactions.id, payment.id))
-        await writeAudit(tx, admin.id, 'payment.manual_bank.confirmed', 'payment', payment.id, {
-          reference: payment.reference, amountKz: payment.amountKz, firmId: payment.firmId,
-          subscriptionId: subscription.id, verificationMethod: 'admin_manual_review',
+        if (payment.status !== 'submitted') throw new Error('transfer-not-submitted')
+        await activateConfirmedPayment(tx, payment.id, {
+          verifiedBy: admin.id,
+          verificationMethod: 'admin_manual_review',
+          auditAction: 'payment.manual_bank.confirmed',
         })
         result = 'payment-verified'
       } else {

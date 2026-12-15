@@ -1,6 +1,6 @@
 'use client'
 
-import { type FormEvent, useState, useTransition } from 'react'
+import { type FormEvent, useEffect, useState, useTransition } from 'react'
 import Link from 'next/link'
 import {
   ArrowRight,
@@ -16,7 +16,7 @@ import {
 } from 'lucide-react'
 import { authClient } from '@/lib/auth-client'
 import { BrandMark } from '@/components/brand-mark'
-import { iniciarContrato, submeterTransferencia } from '@/app/contratar/[planId]/actions'
+import { criarPagamentoPayPay, consultarPagamentoPayPay, iniciarContrato, submeterTransferencia } from '@/app/contratar/[planId]/actions'
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -33,6 +33,7 @@ export type Plan = {
 export type ContratarPageProps = {
   plan: Plan
   initialSession: { name: string; email: string } | null
+  payPayEnabled: boolean
 }
 
 type Step = 1 | 2 | 3
@@ -402,12 +403,12 @@ function Step2Plan({
       {message && <p className="form-message" role="alert">{message}</p>}
 
       <button className="button-primary contratar-full-btn" type="submit" disabled={isPending}>
-        {isPending ? 'A gerar referência…' : 'Gerar referência de pagamento'}
+        {isPending ? 'A preparar pagamento…' : 'Continuar para pagamento'}
         {!isPending && <ArrowRight size={17} aria-hidden="true" />}
       </button>
 
       <p className="auth-legal">
-        Ao continuar aceita os termos de utilização da NSIKU. O acesso é activado após confirmação do pagamento pela equipa NSIKU.
+        Ao continuar aceita os termos de utilização da NSIKU. O acesso é activado após confirmação do pagamento.
       </p>
     </form>
   )
@@ -415,7 +416,268 @@ function Step2Plan({
 
 // ─── Step 3 — Pagamento ──────────────────────────────────────────────────────
 
-function Step3Payment({ payment }: { payment: PaymentResult }) {
+type PayPayMethod = 'multicaixa_express' | 'multicaixa_reference'
+
+function CopyField({ label, value }: { label: string; value: string }) {
+  const [copied, setCopied] = useState(false)
+  return (
+    <div className="contratar-ref-row" style={{ justifyContent: 'space-between' }}>
+      <div>
+        <span className="contratar-ref-label">{label}</span>
+        <code className="contratar-ref-code">{value}</code>
+      </div>
+      <button
+        type="button"
+        className="contratar-copy-btn"
+        aria-label={`Copiar ${label.toLowerCase()}`}
+        onClick={() => {
+          navigator.clipboard.writeText(value).then(() => {
+            setCopied(true)
+            setTimeout(() => setCopied(false), 2000)
+          })
+        }}
+      >
+        {copied ? <Check size={15} /> : <Copy size={15} />}
+        {copied ? 'Copiado' : 'Copiar'}
+      </button>
+    </div>
+  )
+}
+
+function Step3Payment({ payment, payPayEnabled }: { payment: PaymentResult; payPayEnabled: boolean }) {
+  type Screen = 'choose' | 'express-form' | 'waiting' | 'manual' | 'confirmed' | 'closed'
+  const [screen, setScreen] = useState<Screen>(payPayEnabled ? 'choose' : 'manual')
+  const [waitingMethod, setWaitingMethod] = useState<PayPayMethod>('multicaixa_express')
+  const [payData, setPayData] = useState<{ entityId?: string; referenceId?: string; phone?: string }>({})
+  const [phone, setPhone] = useState('')
+  const [message, setMessage] = useState('')
+  const [isPending, startTransition] = useTransition()
+  const [isChecking, setIsChecking] = useState(false)
+
+  async function checkPayment(): Promise<'pending' | 'confirmed' | 'closed' | 'error'> {
+    const fd = new FormData()
+    fd.set('transactionId', payment.transactionId)
+    const result = await consultarPagamentoPayPay(fd)
+    if (!result.ok) return 'error'
+    return result.status
+  }
+
+  useEffect(() => {
+    if (screen !== 'waiting') return
+    let attempts = 0
+    const timer = setInterval(async () => {
+      attempts += 1
+      const status = await checkPayment()
+      if (status === 'confirmed') setScreen('confirmed')
+      else if (status === 'closed') setScreen('closed')
+      else if (attempts >= 150) clearInterval(timer)
+    }, 8000)
+    return () => clearInterval(timer)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [screen, payment.transactionId])
+
+  function startPayPay(method: 'express' | 'reference', phoneNumber?: string) {
+    setMessage('')
+    const fd = new FormData()
+    fd.set('transactionId', payment.transactionId)
+    fd.set('method', method)
+    if (phoneNumber) fd.set('phone', phoneNumber)
+
+    startTransition(async () => {
+      const result = await criarPagamentoPayPay(fd)
+      if (!result.ok) {
+        setMessage(result.error)
+        return
+      }
+      setWaitingMethod(result.method)
+      setPayData({ entityId: result.entityId, referenceId: result.referenceId, phone: phoneNumber })
+      setScreen('waiting')
+    })
+  }
+
+  async function manualCheck() {
+    setIsChecking(true)
+    setMessage('')
+    const status = await checkPayment()
+    setIsChecking(false)
+    if (status === 'confirmed') setScreen('confirmed')
+    else if (status === 'closed') setScreen('closed')
+    else if (status === 'error') setMessage('Não foi possível verificar agora. Tente novamente dentro de momentos.')
+    else setMessage('Pagamento ainda não detectado. Se já pagou, aguarde alguns instantes.')
+  }
+
+  if (screen === 'confirmed') {
+    return (
+      <div className="contratar-success">
+        <div className="contratar-success-icon">
+          <CheckCircle size={32} aria-hidden="true" />
+        </div>
+        <h3>Pagamento confirmado</h3>
+        <p>A sua subscrição está activa. O espaço de trabalho do escritório já está disponível.</p>
+        <div className="contratar-success-ref">
+          <span>Referência</span>
+          <strong>{payment.reference}</strong>
+        </div>
+        <Link className="button-primary contratar-full-btn" href="/workspace" style={{ marginTop: '8px', textDecoration: 'none', display: 'flex', justifyContent: 'center' }}>
+          Entrar no espaço de trabalho <ArrowRight size={16} aria-hidden="true" />
+        </Link>
+      </div>
+    )
+  }
+
+  if (screen === 'closed') {
+    return (
+      <div className="contratar-success">
+        <div className="contratar-success-icon">
+          <TriangleAlert size={32} aria-hidden="true" />
+        </div>
+        <h3>Pedido de pagamento fechado</h3>
+        <p>O pagamento não foi concluído a tempo e o pedido foi fechado. Pode iniciar um novo pagamento ou usar a transferência bancária.</p>
+        {message && <p className="form-message" role="alert">{message}</p>}
+        <button className="button-primary contratar-full-btn" type="button" onClick={() => { setMessage(''); setScreen('choose') }}>
+          Tentar novamente <ArrowRight size={16} aria-hidden="true" />
+        </button>
+      </div>
+    )
+  }
+
+  if (screen === 'waiting') {
+    return (
+      <>
+        {waitingMethod === 'multicaixa_express' ? (
+          <div className="contratar-bank-box">
+            <span className="contratar-bank-title">MULTICAIXA EXPRESS</span>
+            <p style={{ margin: '8px 0', fontSize: '13px', lineHeight: 1.6 }}>
+              Enviámos um pedido de pagamento de <strong>{formatKz(payment.amountKz)}</strong> para o número{' '}
+              <strong>{payData.phone}</strong>. Abra a notificação no seu telemóvel e aprove o pagamento no Multicaixa Express.
+            </p>
+          </div>
+        ) : (
+          <div className="contratar-bank-box">
+            <span className="contratar-bank-title">PAGAMENTO POR REFERÊNCIA</span>
+            <p style={{ margin: '8px 0', fontSize: '13px', lineHeight: 1.6 }}>
+              Pague em qualquer aplicação Multicaixa, Multicaixa Express ou ATM, usando os dados abaixo:
+            </p>
+            <dl className="contratar-bank-details">
+              <div>
+                <dt>Entidade</dt>
+                <dd style={{ fontFamily: 'monospace' }}>{payData.entityId}</dd>
+              </div>
+              <div>
+                <dt>Referência</dt>
+                <dd style={{ fontFamily: 'monospace' }}>{payData.referenceId}</dd>
+              </div>
+              <div>
+                <dt>Montante</dt>
+                <dd>{formatKz(payment.amountKz)}</dd>
+              </div>
+            </dl>
+            {payData.entityId && <CopyField label="ENTIDADE" value={payData.entityId} />}
+            {payData.referenceId && <CopyField label="REFERÊNCIA" value={payData.referenceId} />}
+          </div>
+        )}
+
+        <div className="contratar-warning">
+          <TriangleAlert size={15} aria-hidden="true" />
+          <p>A confirmação é automática: assim que o pagamento for concluído, esta página avança sozinha. Não feche a janela.</p>
+        </div>
+
+        {message && <p className="form-message" role="alert">{message}</p>}
+
+        <button className="button-primary contratar-full-btn" type="button" onClick={manualCheck} disabled={isChecking}>
+          {isChecking ? 'A verificar…' : 'Já paguei — verificar agora'}
+          {!isChecking && <ArrowRight size={17} aria-hidden="true" />}
+        </button>
+        <button className="contratar-mode-toggle" type="button" onClick={() => { setMessage(''); setScreen('choose') }}>
+          Escolher outro método de pagamento
+        </button>
+      </>
+    )
+  }
+
+  if (screen === 'choose') {
+    return (
+      <>
+        <div className="contratar-price-summary">
+          <span>Total a pagar</span>
+          <strong>{formatKz(payment.amountKz)}</strong>
+        </div>
+        <fieldset className="contratar-fieldset">
+          <legend className="contratar-fieldset-legend">Método de pagamento</legend>
+          <div className="contratar-billing-options" style={{ gridTemplateColumns: '1fr' }}>
+            <button className="contratar-billing-option" type="button" style={{ textAlign: 'left', cursor: 'pointer' }} onClick={() => { setMessage(''); setScreen('express-form') }}>
+              <div>
+                <strong>Multicaixa Express</strong>
+                <span>Aprova o pagamento no seu telemóvel, em segundos</span>
+              </div>
+            </button>
+            <button className="contratar-billing-option" type="button" style={{ textAlign: 'left', cursor: 'pointer' }} disabled={isPending} onClick={() => startPayPay('reference')}>
+              <div>
+                <strong>Referência Multicaixa</strong>
+                <span>{isPending ? 'A gerar referência…' : 'Pague com entidade e referência em qualquer app ou ATM'}</span>
+              </div>
+            </button>
+            <button className="contratar-billing-option" type="button" style={{ textAlign: 'left', cursor: 'pointer' }} onClick={() => { setMessage(''); setScreen('manual') }}>
+              <div>
+                <strong>Transferência bancária</strong>
+                <span>Transferência manual com confirmação pela equipa NSIKU</span>
+              </div>
+            </button>
+          </div>
+        </fieldset>
+        {message && <p className="form-message" role="alert">{message}</p>}
+      </>
+    )
+  }
+
+  if (screen === 'express-form') {
+    return (
+      <form
+        className="auth-form"
+        style={{ gap: '16px' }}
+        onSubmit={(e) => {
+          e.preventDefault()
+          startPayPay('express', phone.replace(/\s+/g, ''))
+        }}
+      >
+        <div className="contratar-price-summary">
+          <span>Total a pagar</span>
+          <strong>{formatKz(payment.amountKz)}</strong>
+        </div>
+        <label className="field-label" htmlFor="ct-mcx-phone">
+          Número associado ao Multicaixa Express
+          <span className="input-wrap">
+            <input
+              id="ct-mcx-phone"
+              name="phone"
+              type="tel"
+              inputMode="numeric"
+              placeholder="9XX XXX XXX"
+              required
+              pattern="9[0-9]{8}"
+              maxLength={9}
+              value={phone}
+              onChange={(e) => setPhone(e.target.value.replace(/[^0-9]/g, '').slice(0, 9))}
+            />
+          </span>
+          <span className="contratar-field-hint">9 dígitos, começa por 9. Vai receber um pedido de aprovação no telemóvel.</span>
+        </label>
+        {message && <p className="form-message" role="alert">{message}</p>}
+        <button className="button-primary contratar-full-btn" type="submit" disabled={isPending || !/^9\d{8}$/.test(phone)}>
+          {isPending ? 'A enviar pedido…' : 'Enviar pedido de pagamento'}
+          {!isPending && <ArrowRight size={17} aria-hidden="true" />}
+        </button>
+        <button className="contratar-mode-toggle" type="button" onClick={() => { setMessage(''); setScreen('choose') }}>
+          Voltar aos métodos de pagamento
+        </button>
+      </form>
+    )
+  }
+
+  return <ManualTransferPayment payment={payment} />
+}
+
+function ManualTransferPayment({ payment }: { payment: PaymentResult }) {
   const [copied, setCopied] = useState(false)
   const [submitted, setSubmitted] = useState(false)
   const [payerNote, setPayerNote] = useState('')
@@ -563,14 +825,14 @@ function Step3Payment({ payment }: { payment: PaymentResult }) {
 
 // ─── Main page component ─────────────────────────────────────────────────────
 
-export function ContratarPage({ plan, initialSession }: ContratarPageProps) {
+export function ContratarPage({ plan, initialSession, payPayEnabled }: ContratarPageProps) {
   const [step, setStep] = useState<Step>(1)
   const [payment, setPayment] = useState<PaymentResult | null>(null)
 
   function headingForStep() {
     if (step === 1) return { title: 'Criar a sua conta', sub: 'Ou inicie sessão se já tiver uma conta NSIKU.' }
     if (step === 2) return { title: 'Confirmar plano', sub: 'Escolha o período e configure o seu espaço.' }
-    return { title: 'Efectuar pagamento', sub: 'Transfira o montante e confirme a operação.' }
+    return { title: 'Efectuar pagamento', sub: 'Escolha o método e conclua a subscrição.' }
   }
 
   const { title, sub } = headingForStep()
@@ -629,7 +891,7 @@ export function ContratarPage({ plan, initialSession }: ContratarPageProps) {
           )}
 
           {step === 3 && payment && (
-            <Step3Payment payment={payment} />
+            <Step3Payment payment={payment} payPayEnabled={payPayEnabled} />
           )}
         </div>
         <footer className="auth-panel-footer">

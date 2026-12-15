@@ -565,6 +565,8 @@ export const nsikuPaymentTransactions = pgTable('nsiku_payment_transactions', {
   currency: text('currency').notNull().default('AOA'),
   reference: text('reference').notNull().unique(),
   externalTransactionId: text('external_transaction_id'),
+  providerOrderNo: text('provider_order_no'),
+  paymentDetails: jsonb('payment_details').$type<Record<string, unknown>>().notNull().default({}),
   status: text('status').notNull().default('pending'),
   payerNote: text('payer_note').notNull().default(''),
   verifiedBy: text('verified_by'),

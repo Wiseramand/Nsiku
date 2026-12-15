@@ -4,6 +4,7 @@ import { eq } from 'drizzle-orm'
 import { auth } from '@/lib/auth'
 import { db } from '@/lib/db'
 import { nsikuPlans } from '@/lib/db/schema'
+import { isPayPayConfigured } from '@/lib/payments/paypay'
 import { ContratarPage } from '@/components/site/contratar-page'
 
 export const metadata = { title: 'Subscrever | NSIKU' }
@@ -53,6 +54,7 @@ export default async function ContratarPlanPage({ params }: Props) {
         features,
       }}
       initialSession={initialSession}
+      payPayEnabled={isPayPayConfigured()}
     />
   )
 }

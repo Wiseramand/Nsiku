@@ -48,8 +48,24 @@ Preencha `.env.local`:
 | `BLOB_READ_WRITE_TOKEN` | Necessário para uploads de anexos (Vercel Blob) |
 | `AI_GATEWAY_BASE_URL` | Necessário para NSIKU Intelligence (Neon AI Gateway) |
 | `AI_GATEWAY_API_KEY` | Par da variável acima |
+| `PAYPAY_API_URL` | Endereço da API PayPay AO (fornecido pela equipa comercial PayPay) |
+| `PAYPAY_PARTNER_ID` | Partner ID da conta empresarial PayPay |
+| `PAYPAY_SALE_PRODUCT_CODE` | Sale Product Code (fornecido após contrato) |
+| `PAYPAY_PRIVATE_KEY` | Chave privada RSA 1024 bits (PKCS8) — a pública correspondente é enviada no portal PayPay |
+| `PAYPAY_PUBLIC_KEY` | Chave pública oficial do PayPay — verifica as notificações de pagamento |
 
-`BLOB_READ_WRITE_TOKEN` e as variáveis de AI Gateway são opcionais para testar as restantes áreas — sem elas, uploads e a funcionalidade de IA não funcionam, mas tudo o resto abre normalmente.
+`BLOB_READ_WRITE_TOKEN` e as variáveis de AI Gateway são opcionais para testar as restantes áreas — sem elas, uploads e a funcionalidade de IA não funcionam, mas tudo o resto abre normalmente. Sem as variáveis `PAYPAY_*`, o checkout funciona apenas com transferência bancária manual.
+
+### Pagamentos nacionais (PayPay AO)
+
+O checkout (`/contratar/[planId]`) suporta Multicaixa Express e Referência Multicaixa via PayPay AO, além da transferência manual. Para activar:
+
+1. Conta empresarial PayPay + contrato com a equipa comercial (fornece API URL, Partner ID e Sale Product Code). O canal **Multicaixa Express requer aprovação especial** da PayPay; a Referência exige montantes ≥ 1.000 Kz.
+2. Gerar par RSA **1024 bits** (`openssl genrsa -out private.key 1024`), enviar a pública no portal (API Setting) e descarregar a pública oficial do PayPay.
+3. Configurar no portal a URL de notificação assíncrona: `https://<dominio>/api/payments/paypay/notify` (em desenvolvimento local use um túnel, ex.: `ngrok http 3000`).
+4. Preencher as variáveis `PAYPAY_*` em `.env.local`.
+
+A confirmação é automática: a notificação assinada (ou a consulta `trade_query`) activa a subscrição sem intervenção manual.
 
 > **Atenção:** o guard fail-closed em `lib/db/index.ts` termina o processo se `DATABASE_URL` usar uma role administrativa (`neondb_owner`, `postgres`, `cloud_admin`, `neon_superuser`) — essas roles têm `BYPASSRLS` e anulariam o isolamento multitenant. Se a password de `app_role` se perder, redefina-a ligando com `MIGRATION_DATABASE_URL`: `ALTER ROLE app_role WITH LOGIN PASSWORD '<nova>'`.
 

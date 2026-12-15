@@ -1,6 +1,6 @@
 'use server'
 
-import { randomUUID } from 'node:crypto'
+import { randomBytes, randomUUID } from 'node:crypto'
 import { headers } from 'next/headers'
 import { and, eq, isNull, sql } from 'drizzle-orm'
 import { auth } from '@/lib/auth'
@@ -17,6 +17,14 @@ import {
   nsikuServiceContracts,
 } from '@/lib/db/schema'
 import { defaultRoles } from '@/lib/permissions'
+import { getClientIp } from '@/lib/auth-middleware'
+import { activateConfirmedPayment } from '@/lib/payments/activation'
+import {
+  createMulticaixaExpressOrder,
+  createMulticaixaReferenceOrder,
+  isPayPayConfigured,
+  queryTrade,
+} from '@/lib/payments/paypay'
 
 class ActionError extends Error {}
 
@@ -298,4 +306,193 @@ export async function submeterTransferencia(formData: FormData): Promise<Submete
   }
 
   return { ok: true }
+}
+
+// ─── Pagamento electrónico PayPay AO (Multicaixa Express / Referência) ────────
+
+export type CriarPagamentoPayPayResult =
+  | { ok: true; method: 'multicaixa_express' | 'multicaixa_reference'; entityId?: string; referenceId?: string }
+  | { ok: false; error: string }
+
+export async function criarPagamentoPayPay(formData: FormData): Promise<CriarPagamentoPayPayResult> {
+  const session = await auth.api.getSession({ headers: await headers() })
+  if (!session?.user) return { ok: false, error: 'Sessão expirada. Por favor inicie sessão novamente.' }
+
+  const transactionId = String(formData.get('transactionId') ?? '').trim()
+  const method = String(formData.get('method') ?? '').trim()
+  const phone = String(formData.get('phone') ?? '').replace(/\s+/g, '')
+
+  if (!/^[0-9a-f-]{36}$/i.test(transactionId)) return { ok: false, error: 'Transacção inválida.' }
+  if (!['express', 'reference'].includes(method)) return { ok: false, error: 'Método de pagamento inválido.' }
+  if (method === 'express' && !/^9\d{8}$/.test(phone)) {
+    return { ok: false, error: 'Indique o número de telemóvel associado ao Multicaixa Express (9 dígitos, começa por 9).' }
+  }
+  if (!isPayPayConfigured()) {
+    return { ok: false, error: 'O pagamento electrónico ainda não está disponível. Use a transferência bancária.' }
+  }
+
+  const payerIp = ((await getClientIp()) || '127.0.0.1').slice(0, 32)
+
+  try {
+    let entityId: string | undefined
+    let referenceId: string | undefined
+
+    await db.transaction(async (tx) => {
+      await tx.execute(sql`select set_config('app.user_id', ${session.user.id}, true)`)
+
+      // Lock para impedir dois pedidos PayPay em simultâneo para a mesma transacção
+      const [payment] = await tx
+        .select()
+        .from(nsikuPaymentTransactions)
+        .where(eq(nsikuPaymentTransactions.id, transactionId))
+        .limit(1)
+        .for('update')
+      if (!payment) throw new ActionError('Transacção não encontrada.')
+      const retryAfterClose = payment.status === 'rejected' && payment.provider === 'paypay'
+      if (payment.status !== 'pending' && !retryAfterClose) {
+        throw new ActionError('Esta transacção já foi paga ou submetida.')
+      }
+      if (method === 'reference' && payment.amountKz < 1000) {
+        throw new ActionError('O pagamento por Referência exige um montante mínimo de 1.000 Kz.')
+      }
+
+      const [membership] = await tx
+        .select({ id: lawFirmMemberships.id })
+        .from(lawFirmMemberships)
+        .where(and(
+          eq(lawFirmMemberships.tenantId, payment.firmId),
+          eq(lawFirmMemberships.userId, session.user.id),
+        ))
+        .limit(1)
+      if (!membership) throw new ActionError('Não tem permissão para esta transacção.')
+
+      const outTradeNo = `NSK${Date.now()}${randomBytes(6).toString('hex')}`
+      const orderInput = {
+        outTradeNo,
+        amountKz: payment.amountKz,
+        payerIp,
+        subject: `Subscricao NSIKU ${payment.reference}`,
+      }
+      const result = method === 'express'
+        ? await createMulticaixaExpressOrder({ ...orderInput, phone })
+        : await createMulticaixaReferenceOrder(orderInput)
+      if (!result.ok) {
+        console.warn(JSON.stringify({ event: 'paypay.create_order_failed', code: result.code, message: result.message, transactionId }))
+        throw new ActionError(
+          result.code === 'NETWORK'
+            ? 'Não foi possível contactar o serviço de pagamento. Tente novamente.'
+            : 'O serviço de pagamento recusou o pedido. Tente novamente ou use a transferência bancária.',
+        )
+      }
+
+      entityId = result.biz.entity_id
+      referenceId = result.biz.reference_id
+      if (method === 'reference' && (!entityId || !referenceId)) {
+        throw new ActionError('O serviço de pagamento não devolveu a entidade/referência. Tente novamente.')
+      }
+
+      await tx
+        .update(nsikuPaymentTransactions)
+        .set({
+          provider: 'paypay',
+          method: method === 'express' ? 'multicaixa_express' : 'multicaixa_reference',
+          providerOrderNo: outTradeNo,
+          externalTransactionId: result.biz.trade_no,
+          paymentDetails: {
+            entityId: entityId ?? null,
+            referenceId: referenceId ?? null,
+            phone: method === 'express' ? phone : null,
+          },
+          status: 'pending',
+          updatedAt: new Date(),
+        })
+        .where(eq(nsikuPaymentTransactions.id, payment.id))
+    })
+
+    return {
+      ok: true,
+      method: method === 'express' ? 'multicaixa_express' : 'multicaixa_reference',
+      entityId,
+      referenceId,
+    }
+  } catch (error) {
+    const msg = error instanceof ActionError
+      ? error.message
+      : 'Não foi possível iniciar o pagamento. Tente novamente.'
+    return { ok: false, error: msg }
+  }
+}
+
+export type ConsultarPagamentoResult =
+  | { ok: true; status: 'pending' | 'confirmed' | 'closed' }
+  | { ok: false; error: string }
+
+export async function consultarPagamentoPayPay(formData: FormData): Promise<ConsultarPagamentoResult> {
+  const session = await auth.api.getSession({ headers: await headers() })
+  if (!session?.user) return { ok: false, error: 'Sessão expirada.' }
+
+  const transactionId = String(formData.get('transactionId') ?? '').trim()
+  if (!/^[0-9a-f-]{36}$/i.test(transactionId)) return { ok: false, error: 'Transacção inválida.' }
+
+  try {
+    return await db.transaction(async (tx) => {
+      await tx.execute(sql`select set_config('app.user_id', ${session.user.id}, true)`)
+
+      const [payment] = await tx
+        .select()
+        .from(nsikuPaymentTransactions)
+        .where(eq(nsikuPaymentTransactions.id, transactionId))
+        .limit(1)
+      if (!payment || payment.provider !== 'paypay' || !payment.providerOrderNo) {
+        throw new ActionError('Pagamento electrónico não encontrado.')
+      }
+
+      const [membership] = await tx
+        .select({ id: lawFirmMemberships.id })
+        .from(lawFirmMemberships)
+        .where(and(
+          eq(lawFirmMemberships.tenantId, payment.firmId),
+          eq(lawFirmMemberships.userId, session.user.id),
+        ))
+        .limit(1)
+      if (!membership) throw new ActionError('Não tem permissão para esta transacção.')
+
+      if (payment.status === 'confirmed') return { ok: true as const, status: 'confirmed' as const }
+
+      const result = await queryTrade(payment.providerOrderNo)
+      if (!result.ok) {
+        return { ok: false as const, error: 'Não foi possível consultar o pagamento. Tente novamente.' }
+      }
+
+      const tradeStatus = result.biz.status
+      if (tradeStatus === 'TRADE_SUCCESS' || tradeStatus === 'TRADE_FINISHED') {
+        const paidKz = Math.round(Number.parseFloat(result.biz.amount ?? '0'))
+        if (paidKz !== payment.amountKz) {
+          console.error(JSON.stringify({ event: 'paypay.amount_mismatch', transactionId, expected: payment.amountKz, paid: paidKz }))
+          throw new ActionError('O montante pago não corresponde ao valor da subscrição. Contacte o suporte NSIKU.')
+        }
+        await activateConfirmedPayment(tx, payment.id, {
+          verifiedBy: 'paypay',
+          verificationMethod: 'trade_query',
+          auditAction: 'payment.paypay.confirmed',
+        })
+        return { ok: true as const, status: 'confirmed' as const }
+      }
+      if (tradeStatus === 'TRADE_CLOSED') {
+        if (payment.status !== 'confirmed') {
+          await tx
+            .update(nsikuPaymentTransactions)
+            .set({ status: 'rejected', verifiedBy: 'paypay', verifiedAt: new Date(), updatedAt: new Date() })
+            .where(eq(nsikuPaymentTransactions.id, payment.id))
+        }
+        return { ok: true as const, status: 'closed' as const }
+      }
+      return { ok: true as const, status: 'pending' as const }
+    })
+  } catch (error) {
+    const msg = error instanceof ActionError
+      ? error.message
+      : 'Não foi possível consultar o pagamento. Tente novamente.'
+    return { ok: false, error: msg }
+  }
 }
