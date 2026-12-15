@@ -1,5 +1,6 @@
-CREATE UNIQUE INDEX IF NOT EXISTS law_firm_clients_id_tenant_unique_idx ON public.law_firm_clients (id, tenant_id);
-CREATE UNIQUE INDEX IF NOT EXISTS law_firm_cases_id_tenant_unique_idx ON public.law_firm_cases (id, tenant_id);
+-- Índices únicos compostos para law_firm_clients e law_firm_cases
+-- são criados na migração 0013 (tabelas em falta).
+-- Este ficheiro pressupõe que essas tabelas já existem.
 
 CREATE TABLE public.law_firm_financial_records (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),

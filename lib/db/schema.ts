@@ -1,4 +1,4 @@
-import { bigint, boolean, date, integer, jsonb, numeric, pgTable, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core'
+import { bigint, boolean, date, integer, jsonb, numeric, pgTable, primaryKey, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core'
 
 export const user = pgTable('user', {
   id: text('id').primaryKey(),
@@ -128,6 +128,7 @@ export const lawFirmMemberProfiles = pgTable('law_firm_member_profiles', {
   patronoUserId: text('patrono_user_id'),
   barCardNumber: text('bar_card_number'),
   barCardIssuedAt: date('bar_card_issued_at', { mode: 'string' }),
+  internshipStartedAt: date('internship_started_at', { mode: 'string' }),
   internshipDurationMonths: integer('internship_duration_months').notNull().default(24),
   internshipEvaluationStatus: text('internship_evaluation_status').notNull().default('in_progress'),
   internshipEvaluationNotes: text('internship_evaluation_notes').notNull().default(''),
@@ -467,6 +468,20 @@ export const lawFirmClientPortalAccess = pgTable('law_firm_client_portal_access'
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [unique().on(table.tenantId, table.clientId, table.userId)])
 
+export const lawFirmClientPortalInvites = pgTable('law_firm_client_portal_invites', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  tenantId: uuid('tenant_id').notNull(),
+  clientId: uuid('client_id').notNull(),
+  token: text('token').notNull().unique(),
+  status: text('status').notNull().default('pending'),
+  createdBy: text('created_by').notNull(),
+  acceptedBy: text('accepted_by'),
+  acceptedAt: timestamp('accepted_at', { withTimezone: true }),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+})
+
 export const lawFirmClientMessages = pgTable('law_firm_client_messages', {
   id: uuid('id').primaryKey().defaultRandom(),
   tenantId: uuid('tenant_id').notNull(),
@@ -555,6 +570,13 @@ export const nsikuFirmSubscriptions = pgTable('nsiku_firm_subscriptions', {
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 })
 
+export const nsikuAiUsage = pgTable('nsiku_ai_usage', {
+  firmId: uuid('firm_id').notNull().references(() => lawFirms.id, { onDelete: 'cascade' }),
+  month: text('month').notNull(),
+  calls: integer('calls').notNull().default(0),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [primaryKey({ columns: [table.firmId, table.month] })])
+
 export const nsikuPaymentTransactions = pgTable('nsiku_payment_transactions', {
   id: uuid('id').primaryKey().defaultRandom(),
   firmId: uuid('firm_id').notNull(),
@@ -565,6 +587,8 @@ export const nsikuPaymentTransactions = pgTable('nsiku_payment_transactions', {
   currency: text('currency').notNull().default('AOA'),
   reference: text('reference').notNull().unique(),
   externalTransactionId: text('external_transaction_id'),
+  providerOrderNo: text('provider_order_no'),
+  paymentDetails: jsonb('payment_details').$type<Record<string, unknown>>().notNull().default({}),
   status: text('status').notNull().default('pending'),
   payerNote: text('payer_note').notNull().default(''),
   verifiedBy: text('verified_by'),
@@ -647,4 +671,35 @@ export const lawFirmChatMessages = pgTable('law_firm_chat_messages', {
   senderId: text('sender_id').notNull(),
   body: text('body').notNull(),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+})
+
+export const lawFirmInvitations = pgTable('law_firm_invitations', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  tenantId: uuid('tenant_id').notNull(),
+  email: text('email').notNull(),
+  role: text('role').notNull().default('associate_lawyer'),
+  token: text('token').notNull().unique(),
+  status: text('status').notNull().default('pending'),
+  invitedBy: text('invited_by').notNull(),
+  acceptedBy: text('accepted_by'),
+  acceptedAt: timestamp('accepted_at', { withTimezone: true }),
+  internshipStartedAt: date('internship_started_at', { mode: 'string' }),
+  barCardNumber: text('bar_card_number'),
+  patronoUserId: text('patrono_user_id'),
+  internshipDurationMonths: integer('internship_duration_months'),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+})
+
+export const nsikuServiceContracts = pgTable('nsiku_service_contracts', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  email: text('email').notNull(),
+  planId: text('plan_id').notNull(),
+  status: text('status').notNull().default('active'),
+  firmId: uuid('firm_id'),
+  activatedBy: text('activated_by').notNull(),
+  consumedAt: timestamp('consumed_at', { withTimezone: true }),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 })

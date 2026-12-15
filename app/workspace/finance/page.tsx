@@ -51,7 +51,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
   const expenses = data.records.filter((record) => record.recordType === 'expense' && record.status !== 'cancelled').reduce((sum, record) => sum + Number(record.amount), 0)
 
   return (
-    <WorkspaceShell user={{ name: context.session.user.name, email: context.session.user.email }} firm={context.workspace.firm!} permissions={context.permissions}>
+    <WorkspaceShell user={{ id: context.session.user.id, name: context.session.user.name, email: context.session.user.email }} firm={context.workspace.firm!} permissions={context.permissions}>
       <div className="finance-page">
         <header className="management-heading">
           <div className="management-heading-icon" aria-hidden="true">Kz</div>

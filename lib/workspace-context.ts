@@ -1,11 +1,13 @@
 import 'server-only'
 
+import { cache } from 'react'
 import { headers } from 'next/headers'
 import { notFound, redirect } from 'next/navigation'
 import { and, eq, sql } from 'drizzle-orm'
 import { auth } from '@/lib/auth'
 import { db } from '@/lib/db'
 import { defaultRoles } from '@/lib/permissions'
+import { getFirmBilling } from '@/lib/subscription'
 import {
   lawFirmMemberships,
   lawFirmMemberProfiles,
@@ -14,7 +16,7 @@ import {
   lawFirms,
 } from '@/lib/db/schema'
 
-export async function getWorkspaceContext() {
+export const getWorkspaceContext = cache(async function getWorkspaceContext() {
   const session = await auth.api.getSession({ headers: await headers() })
   if (!session?.user) return { session, workspace: null, permissions: [] as string[] }
 
@@ -81,6 +83,15 @@ export async function getWorkspaceContext() {
       ? []
       : defaultRoles.find(({ code }) => code === membership.role)?.permissionKeys.filter((key) => key === 'chat.read') ?? []
 
+    const [mentored] = await tx
+      .select({ id: lawFirmMemberProfiles.id })
+      .from(lawFirmMemberProfiles)
+      .where(and(
+        eq(lawFirmMemberProfiles.tenantId, membership.tenantId),
+        eq(lawFirmMemberProfiles.patronoUserId, session.user.id),
+      ))
+      .limit(1)
+
     return {
       firm: firm ? { ...firm, role: membership.role } : null,
       tenantId: membership.tenantId,
@@ -91,18 +102,32 @@ export async function getWorkspaceContext() {
         ...defaultDocumentPermissions,
         ...defaultFinancePermissions,
         ...defaultChatPermissions,
+        ...(mentored ? ['interns.mentor'] : []),
       ])],
     }
   })
 
   return { session, workspace: result, permissions: result?.permissions ?? [] }
-}
+})
 
-export async function requireWorkspacePermission(permission: string) {
+export async function requireWorkspacePermission(
+  permission: string,
+  opts: { allowWhenSuspended?: boolean; module?: string } = {},
+) {
   const context = await getWorkspaceContext()
   if (!context.session?.user) redirect('/sign-in')
+  // Utilizador sem workspace: redireciona para /workspace onde verá a mensagem adequada
   if (!context.workspace) redirect('/workspace')
+  // Firma inactiva ou membro suspenso: 404 — não revelamos se a firma existe
   if (context.workspace.memberStatus !== 'active' || context.workspace.firm?.status !== 'active') notFound()
+  if (!context.workspace.firm) notFound()
+  // Permissão em falta: 404 — não revelamos que a rota existe
   if (!context.permissions.includes(permission)) notFound()
-  return { ...context, session: context.session, workspace: context.workspace }
+  // Protecção de receita: subscrição suspensa → paywall amigável (billing/suporte continuam acessíveis)
+  const billing = await getFirmBilling(context.workspace.tenantId)
+  if (billing.suspended && !opts.allowWhenSuspended) redirect('/workspace/suspended')
+  // Módulos do plano efectivo: finance.* implica módulo finance; restantes via opts.module
+  const requiredModule = opts.module ?? (permission.startsWith('finance.') ? 'finance' : null)
+  if (requiredModule && !billing.modules.includes(requiredModule)) redirect(`/workspace/upgrade?module=${requiredModule}`)
+  return { ...context, session: context.session, workspace: context.workspace, billing }
 }

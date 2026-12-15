@@ -46,6 +46,7 @@ const resultCopy: Record<string, string> = {
   'role-deleted': 'Papel removido.',
   saved: 'Permissões atualizadas.',
   'member-updated': 'Perfil da equipa atualizado.',
+  'member-promoted': 'Estágio concluído e avaliação aprovada — o membro foi promovido a Advogado associado.',
   'member-added': 'A conta foi associada ao escritório com o papel selecionado.',
   'member-unavailable': 'Não foi possível associar a conta. Confirme que o e-mail já está registado e que a pessoa ainda não pertence a este escritório.',
   'last-admin': 'O último administrador ativo não pode perder o acesso administrativo.',
@@ -193,7 +194,7 @@ export function RolesPanel({ roles, result, canManage }: { roles: Role[]; result
               <div className="management-role-symbol"><BriefcaseBusiness size={18} /></div>
               <div className="management-role-content">
                 <div className="management-role-title"><div><h3>{role.name}</h3><span className="management-code">{role.code}</span></div><span className={`management-status${role.isSystem ? '' : ' management-status--custom'}`}>{role.isSystem ? 'PREDEFINIDO' : 'PERSONALIZADO'}</span></div>
-                {canManage ? <form action={updateRole} className="management-role-edit"><input type="hidden" name="id" value={role.id} /><label className="management-label">Nome<input className="management-input" name="name" required minLength={2} maxLength={80} defaultValue={role.name} /></label><label className="management-label">Descrição<textarea className="management-input management-textarea" name="description" maxLength={500} rows={2} defaultValue={role.description} /></label><div className="management-form-footer"><span className="management-member-count">{role.memberCount ?? 0} membros</span><button className="button-secondary" type="submit">Guardar</button></div></form> : <p className="management-role-description">{role.description || 'Sem descrição.'}</p>}
+                {canManage ? <form action={updateRole} className="management-role-edit"><input type="hidden" name="id" value={role.id} /><label className="management-label">Nome<input className="management-input" name="name" required minLength={2} maxLength={80} defaultValue={role.name} /></label><label className="management-label">Descrição<textarea className="management-input management-textarea" name="description" maxLength={500} rows={2} defaultValue={role.description} /></label><div className="management-form-footer"><span className="management-member-count">{role.memberCount ?? 0} {(role.memberCount ?? 0) === 1 ? 'membro' : 'membros'}</span><button className="button-secondary" type="submit">Guardar</button></div></form> : <p className="management-role-description">{role.description || 'Sem descrição.'}</p>}
                 <div className="management-role-actions"><Link className="management-text-link" href={`/workspace/permissions?role=${role.id}`}>Configurar permissões <span aria-hidden="true">→</span></Link>{canManage && !role.isSystem && (role.memberCount ?? 0) === 0 && <form action={deleteRole}><input type="hidden" name="id" value={role.id} /><button className="management-danger-link" type="submit">Remover papel</button></form>}</div>
               </div>
             </article>)}
@@ -272,7 +273,7 @@ export function MembersPanel({
       <section className="management-card" aria-labelledby="members-heading">
         <div className="management-card-heading"><div><span className="management-card-kicker">PESSOAS</span><h2 id="members-heading">Membros do escritório</h2></div><span className="management-count">{members.length.toString().padStart(2, '0')}</span></div>
         <p className="management-intro">Associe cada pessoa a um papel, cargo, supervisor e a um ou mais departamentos. As alterações são aplicadas no servidor.</p>
-        <p className="permission-notice"><UsersRound size={14} /> Associe contas já registadas na NSIKU. O envio de convites por e-mail requer a integração de correio, ainda não configurada.</p>
+        <p className="permission-notice"><UsersRound size={14} /> Convide por link (WhatsApp ou copiar) ou associe contas já registadas na NSIKU.</p>
         {canManage && canManageRoles && <form action={addExistingMember} className="management-form member-add-form">
           <div><span className="management-card-kicker">NOVO ACESSO</span><strong className="member-add-title">Adicionar membro registado</strong><p className="management-intro">A pessoa precisa de criar a própria conta antes de ser associada ao escritório.</p></div>
           <div className="member-field-grid"><label className="management-label">E-mail da conta<input className="management-input" type="email" name="email" required maxLength={254} autoComplete="email" placeholder="nome@escritorio.ao" /></label><label className="management-label">Papel inicial<select className="management-input" name="roleCode" required defaultValue=""><option value="" disabled>Selecionar papel</option>{roles.map((role) => <option key={role.id} value={role.code}>{role.name}</option>)}</select></label></div>

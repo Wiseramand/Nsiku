@@ -1,0 +1,216 @@
+═════════════════════════════════════════════════════════════════════════════════
+ REVISÃO TÉCNICA CRÍTICA: RLS Specification v1.0
+═════════════════════════════════════════════════════════════════════════════════
+
+STATUS: ⚠️ BLOQUEADO — PROBLEMAS CRÍTICOS IMPEDEM APROVAÇÃO
+
+═════════════════════════════════════════════════════════════════════════════════
+
+PROBLEMAS CRÍTICOS IDENTIFICADOS:
+
+1. ❌ CONTAGEM DE TABELAS INCORRETA
+   Anunciado: 40 tabelas (24 TT + 16 IN)
+   Documentado: 35 tabelas (19 TT + 16 IN)
+   Faltam: 5 tabelas Tenant-Owned
+   Défice de políticas: 20 (5 × 4 operações)
+
+2. ❌ CONFIGURAÇÃO PostgreSQL INVÁLIDA
+   Sintaxe proposta: ALTER DATABASE SET force_row_security = on
+   Problema: Não suportada em Neon
+   force_row_security é variável de SESSÃO, não de DATABASE
+   Implementação falharia
+
+3. ❌ CONTEXTO DE TENANT VULNERÁVEL
+   Vulnerabilidade: set_config('app.tenant_id', <valor>, false)
+   Risco: Fuga de contexto com connection pooling (pgBouncer)
+   Falha: Falsificação por utilizador da aplicação
+   Impacto: Acesso cruzado entre escritórios
+
+4. ❌ VALIDAÇÃO DE TENANT AUSENTE
+   Não há verificação de legitimidade de tenantId
+   Utilizador pode falsificar valor
+   Nenhuma validação de membership antes de SET
+
+5. ❌ TABELAS INHERITED DESPROTEGIDAS
+   RLS não valida propriedade do pai
+   Ataque: INSERT em law_firm_case_members referenciando case errado
+   Resultado: Referência cruzada entre tenants
+
+6. ❌ AUDITORIA FALSIFICÁVEL
+   Política UPDATE permite alterar registos de auditoria
+   Ataque: Mudar log de acesso não autorizado → "SUCCESS"
+   Impacto: Pista de auditoria destruída
+
+7. ❌ NOMENCLATURA INCONSISTENTE
+   DROP: tenant_isolation_law_firm_departments
+   CREATE: tenant_isolation_law_firm_departments_select
+   Resultado: Políticas antigas não removidas
+
+8. ❌ TRATAMENTO DE ERRO AUSENTE
+   current_tenant_id() sem validação de NULL/inválido
+   Comportamento indefinido se contexto não está definido
+   Sem exceção tratada
+
+9. ❌ VERIFICAÇÃO RLS NÃO TESTADA
+   Testes propostos: SQL interativo (simula terminal, não app real)
+   Falta: UPDATE/DELETE, INSERT cruzado, referências falsas
+   Falta: Testes com app_role real (não superuser)
+   Falta: Testes de pooling com reutilização de conexão
+
+═════════════════════════════════════════════════════════════════════════════════
+
+DOCUMENTOS CRIADOS NESTA REVISÃO:
+
+✅ RLS_TECHNICAL_REVIEW.md (3.000+ linhas)
+   - Análise detalhada de cada problema
+   - Recomendações de correção
+   - SQL corrigido para Neon
+   - Suite de testes proposta
+
+✅ REVIEW_STATUS.txt (este ficheiro)
+   - Sumário executivo
+   - Checklist de correções
+   - Próximos passos
+
+═════════════════════════════════════════════════════════════════════════════════
+
+QUANTIDADE REAL DE TABELAS E POLÍTICAS:
+
+Tenant-Owned:
+  Documentadas: 19 tabelas × 4 operações = 76 políticas
+  Faltam: 5 tabelas × 4 operações = 20 políticas
+
+Inherited:
+  Documentadas: 16 tabelas × 4 operações = 64 políticas
+  Correto: 16 tabelas × 4 operações = 64 políticas
+
+TOTAL:
+  Atual (documentado): 35 tabelas, 140 políticas
+  Esperado: 40 tabelas, 160 políticas
+  Défice: 5 tabelas, 20 políticas
+
+═════════════════════════════════════════════════════════════════════════════════
+
+RISCO TÉCNICO ATUAL:
+
+SEVERIDADE: 🔴 CRÍTICA
+
+Se implementado como proposto:
+  ❌ Configuração PostgreSQL falha em Neon
+  ❌ Contexto de tenant é falsificável
+  ❌ Referências cruzadas entre tenants são possíveis
+  ❌ Auditoria pode ser falsificada
+  ❌ 5 tabelas sem proteção RLS
+
+IMPACTO:
+  🔴 Dados confidenciais de escritórios de advogados expostos
+  🔴 Acesso não autorizado entre firms possível
+  🔴 Conformidade regulatória comprometida
+
+═════════════════════════════════════════════════════════════════════════════════
+
+CHECKLIST DE CORREÇÕES NECESSÁRIAS:
+
+BLOQUEADORES:
+
+[ ] 1. Listar exatas 5 tabelas Tenant-Owned faltam
+      Verificar: schema.ts, TABLE_OWNERSHIP_MATRIX.md, RECONCILIATION_REPORT.md
+
+[ ] 2. Reescrever configuração PostgreSQL
+      Remover: ALTER DATABASE SET force_row_security = on (inválido)
+      Usar: ALTER ROLE app_role SET force_row_security = on
+
+[ ] 3. Corrigir contexto de tenant
+      De: set_config('app.tenant_id', <valor>, false)
+      Para: Validação de membership + SET SESSION nsiku.tenant_id
+
+[ ] 4. Implementar validação de membership
+      ANTES de qualquer SET nsiku.tenant_id
+      Verificar: law_firm_memberships(userId, tenantId, status='active')
+
+[ ] 5. Reescrever RLS para tabelas inherited
+      Adicionar: Subqueries de validação de propriedade do pai
+      Exemplo: law_firm_case_members VALIDAR propriedade de caseId
+
+[ ] 6. Remover UPDATE de law_firm_audit_logs
+      Mudar: INSERT-only (nenhuma UPDATE nem DELETE)
+      Auditoria: INSERT-only, SELECT apenas
+
+[ ] 7. Corrigir nomeação de políticas
+      Consistência entre DROP e CREATE
+      DROP IF EXISTS tenant_isolation_<table>_<operation>
+      CREATE POLICY tenant_isolation_<table>_<operation>
+
+[ ] 8. Adicionar validação em current_tenant_id()
+      Error handling: NULL, inválido, não definido
+      Levante exceção se contexto inválido
+
+[ ] 9. Expandir suite de testes
+      Teste UPDATE/DELETE cruzado
+      Teste INSERT com referência falsa
+      Teste com app_role real (não superuser)
+      Teste reutilização de conexão com pooling
+
+[ ] 10. Documentar estratégia segura completa
+       - Validação de tenant
+       - Setup correto de role/privilégios
+       - RLS com validação de pai
+       - Testes de segurança
+
+═════════════════════════════════════════════════════════════════════════════════
+
+PRÓXIMOS PASSOS:
+
+FASE 1 — CORREÇÕES IMEDIATAS (Hoje)
+  1. Confirmar lista exata de 5 tabelas TT faltam
+  2. Aprovar recomendações de RLS_TECHNICAL_REVIEW.md
+  3. Aguardar correções de código
+
+FASE 2 — REESCRITA DE DOCUMENTAÇÃO (Este fim de semana)
+  1. Atualizar RLS_SPECIFICATION.md com 40 tabelas
+  2. Reescrever setup.sql para Neon
+  3. Implementar validação de contexto seguro
+  4. Reescrever RLS para tabelas inherited
+  5. Mudar auditoria para INSERT-only
+
+FASE 3 — VERIFICAÇÃO (Próxima semana)
+  1. Suite de testes com app_role real
+  2. Testes de reutilização de conexão
+  3. Revisão de conformidade
+  4. Aprovação de nova versão
+
+FASE 4 — DESIGN & TASKS
+  Apenas após aprovação de RLS_SPECIFICATION v2.0 (corrigida)
+
+═════════════════════════════════════════════════════════════════════════════════
+
+ALERTAS CRÍTICOS:
+
+🔴 NÃO INICIAR IMPLEMENTAÇÃO
+   Especificação v1.0 tem problemas críticos que criariam falhas de segurança
+
+🔴 NÃO CRIAR design.md SEM RESOLVER ISTO
+   Design depende de especificação correta de RLS
+
+🔴 NÃO CRIAR tasks.md SEM RESOLVER ISTO
+   Tasks precisam de número correto de tabelas (40, não 35)
+
+🟡 RISCO REGULATÓRIO
+   Dados de escritórios de advogados em risco
+   Conformidade LGPD/GDPR comprometida
+
+═════════════════════════════════════════════════════════════════════════════════
+
+CONFIRMAÇÃO FINAL:
+
+Revisor: Arquiteto Sénior de Segurança PostgreSQL/Neon
+Data: 11 de dezembro de 2024
+Tempo de revisão: Análise técnica completa
+
+STATUS DE APROVAÇÃO: ❌ NÃO APROVADO
+
+RAZÃO: Problemas críticos bloqueiam implementação segura
+
+PRÓXIMA AÇÃO: Aguardar aprovação de correções antes de avançar
+
+═════════════════════════════════════════════════════════════════════════════════

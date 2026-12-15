@@ -1,7 +1,7 @@
 import 'server-only'
 
 import { headers } from 'next/headers'
-import { notFound, redirect } from 'next/navigation'
+import { redirect } from 'next/navigation'
 import { and, eq } from 'drizzle-orm'
 import { auth } from '@/lib/auth'
 import { db } from '@/lib/db'
@@ -20,6 +20,6 @@ export async function hasPlatformAdminAccess(userId: string) {
 export async function requirePlatformAdmin() {
   const session = await auth.api.getSession({ headers: await headers() })
   if (!session?.user) redirect('/sign-in')
-  if (!(await hasPlatformAdminAccess(session.user.id))) notFound()
+  if (!(await hasPlatformAdminAccess(session.user.id))) redirect('/workspace')
   return session.user
 }

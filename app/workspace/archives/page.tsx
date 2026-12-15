@@ -59,7 +59,7 @@ export default async function ArchivesPage() {
 
   if (!context.workspace.firm) notFound()
   return (
-    <WorkspaceShell user={{ name: context.session.user.name, email: context.session.user.email }} firm={context.workspace.firm} permissions={context.permissions}>
+    <WorkspaceShell user={{ id: context.session.user.id, name: context.session.user.name, email: context.session.user.email }} firm={context.workspace.firm} permissions={context.permissions}>
       <ArchivesPanel
         archives={data.archives}
         clients={data.clients}

@@ -2,23 +2,15 @@
 
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
-import { and, countDistinct, eq } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
 import { db } from '@/lib/db'
 import { nsikuFirmSubscriptions, nsikuPaymentTransactions, nsikuPlatformAuditLogs, nsikuPlans, nsikuPromotions } from '@/lib/db/schema'
 import { requirePlatformAdmin } from '@/lib/platform-admin'
+import { activateConfirmedPayment } from '@/lib/payments/activation'
 
 const planModules = ['cases', 'clients', 'documents', 'finance', 'calendar', 'tasks', 'portal', 'intelligence'] as const
 const planIdPattern = /^[a-z0-9][a-z0-9-]{1,47}$/
 const promotionCodePattern = /^[A-Z0-9][A-Z0-9-]{1,31}$/
-
-function addBillingPeriod(start: Date, interval: string) {
-  const end = new Date(start)
-  const day = end.getDate()
-  if (interval === 'annual') end.setFullYear(end.getFullYear() + 1)
-  else end.setMonth(end.getMonth() + 1)
-  if (end.getDate() !== day) end.setDate(0)
-  return end
-}
 
 function field(formData: FormData, key: string, maxLength = 300) {
   return String(formData.get(key) ?? '').trim().slice(0, maxLength)
@@ -68,7 +60,7 @@ export async function savePlan(formData: FormData) {
     !planIdPattern.test(id) || name.length < 2 || optionalValues.some((value) => value === undefined) ||
     (id !== 'enterprise' && monthlyPriceKz === null)
   ) {
-    redirect('/platform-admin?result=plan-invalid')
+    redirect('/platform-admin/plans?result=plan-invalid')
   }
 
   try {
@@ -90,12 +82,14 @@ export async function savePlan(formData: FormData) {
       })
     })
   } catch {
-    redirect('/platform-admin?result=plan-save-error')
+    redirect('/platform-admin/plans?result=plan-save-error')
   }
 
   revalidatePath('/platform-admin')
+  revalidatePath('/platform-admin/plans')
+  revalidatePath('/')
   revalidatePath('/workspace')
-  redirect('/platform-admin?result=plan-saved')
+  redirect('/platform-admin/plans?result=plan-saved')
 }
 
 export async function savePromotion(formData: FormData) {
@@ -115,7 +109,7 @@ export async function savePromotion(formData: FormData) {
     discountMonths === null || discountMonths === undefined || discountMonths < 1 || maxFirms === undefined ||
     startsAt === undefined || endsAt === undefined || (startsAt && endsAt && endsAt <= startsAt)
   ) {
-    redirect('/platform-admin?result=promotion-invalid')
+    redirect('/platform-admin/promotions?result=promotion-invalid')
   }
 
   try {
@@ -129,11 +123,11 @@ export async function savePromotion(formData: FormData) {
       })
     })
   } catch {
-    redirect('/platform-admin?result=promotion-save-error')
+    redirect('/platform-admin/promotions?result=promotion-save-error')
   }
 
-  revalidatePath('/platform-admin')
-  redirect('/platform-admin?result=promotion-saved')
+  revalidatePath('/platform-admin/promotions')
+  redirect('/platform-admin/promotions?result=promotion-saved')
 }
 
 export async function updatePromotionStatus(formData: FormData) {
@@ -161,11 +155,11 @@ export async function updatePromotionStatus(formData: FormData) {
       await writeAudit(tx, admin.id, `promotion.${status}`, 'promotion', current.id, { code: current.code, status })
     })
   } catch {
-    redirect('/platform-admin?result=promotion-status-error')
+    redirect('/platform-admin/promotions?result=promotion-status-error')
   }
 
-  revalidatePath('/platform-admin')
-  redirect('/platform-admin?result=promotion-status-updated')
+  revalidatePath('/platform-admin/promotions')
+  redirect('/platform-admin/promotions?result=promotion-status-updated')
 }
 
 export async function reviewManualPayment(formData: FormData) {
@@ -173,7 +167,7 @@ export async function reviewManualPayment(formData: FormData) {
   const transactionId = field(formData, 'transactionId', 36)
   const decision = field(formData, 'decision', 10)
   if (!/^[0-9a-f-]{36}$/i.test(transactionId) || !['confirm', 'reject'].includes(decision)) {
-    redirect('/platform-admin?result=payment-review-invalid')
+    redirect('/platform-admin/payments?result=payment-review-invalid')
   }
 
   let result = 'payment-review-error'
@@ -196,34 +190,11 @@ export async function reviewManualPayment(formData: FormData) {
 
       const now = new Date()
       if (decision === 'confirm') {
-        if (subscription.promotionId) {
-          const [promotion] = await tx.select().from(nsikuPromotions)
-            .where(and(eq(nsikuPromotions.id, subscription.promotionId), eq(nsikuPromotions.status, 'active')))
-            .limit(1).for('update')
-          if (!promotion || (promotion.startsAt && promotion.startsAt > now) || (promotion.endsAt && promotion.endsAt <= now)) {
-            throw new Error('promotion-no-longer-valid')
-          }
-          if (promotion.maxFirms) {
-            const [usage] = await tx.select({ total: countDistinct(nsikuFirmSubscriptions.firmId) })
-              .from(nsikuFirmSubscriptions)
-              .where(and(
-                eq(nsikuFirmSubscriptions.promotionId, promotion.id),
-                eq(nsikuFirmSubscriptions.status, 'active'),
-              ))
-            if ((usage?.total ?? 0) >= promotion.maxFirms) throw new Error('promotion-cap-reached')
-          }
-        }
-
-        const currentPeriodEnd = addBillingPeriod(now, subscription.billingInterval)
-        await tx.update(nsikuFirmSubscriptions).set({
-          status: 'active', currentPeriodStart: now, currentPeriodEnd, updatedAt: now,
-        }).where(and(eq(nsikuFirmSubscriptions.id, subscription.id), eq(nsikuFirmSubscriptions.firmId, payment.firmId)))
-        await tx.update(nsikuPaymentTransactions).set({
-          status: 'confirmed', verifiedBy: admin.id, verifiedAt: now, updatedAt: now,
-        }).where(eq(nsikuPaymentTransactions.id, payment.id))
-        await writeAudit(tx, admin.id, 'payment.manual_bank.confirmed', 'payment', payment.id, {
-          reference: payment.reference, amountKz: payment.amountKz, firmId: payment.firmId,
-          subscriptionId: subscription.id, verificationMethod: 'admin_manual_review',
+        if (payment.status !== 'submitted') throw new Error('transfer-not-submitted')
+        await activateConfirmedPayment(tx, payment.id, {
+          verifiedBy: admin.id,
+          verificationMethod: 'admin_manual_review',
+          auditAction: 'payment.manual_bank.confirmed',
         })
         result = 'payment-verified'
       } else {
@@ -247,6 +218,7 @@ export async function reviewManualPayment(formData: FormData) {
   }
 
   revalidatePath('/platform-admin')
+  revalidatePath('/platform-admin/payments')
   revalidatePath('/workspace/billing')
-  redirect(`/platform-admin?result=${result}`)
+  redirect(`/platform-admin/payments?result=${result}`)
 }

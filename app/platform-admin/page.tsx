@@ -1,6 +1,8 @@
 import Link from 'next/link'
 import { and, count, countDistinct, desc, eq, gte, inArray, isNotNull, lte, sql } from 'drizzle-orm'
 import { PlatformAdminConsole } from '@/components/platform-admin/commercial-console'
+import { AdminLayout } from '@/components/platform-admin/admin-layout'
+import { MetricCard } from '@/components/platform-admin/metric-card'
 import { db } from '@/lib/db'
 import {
   lawFirms,
@@ -10,6 +12,16 @@ import {
   nsikuPromotions,
 } from '@/lib/db/schema'
 import { requirePlatformAdmin } from '@/lib/platform-admin'
+import {
+  TrendingUp,
+  Building2,
+  CheckCircle2,
+  AlertCircle,
+  Clock,
+  DollarSign,
+  Percent,
+  HeadphonesIcon,
+} from 'lucide-react'
 
 export const metadata = { title: 'Administração comercial | NSIKU' }
 
@@ -128,29 +140,107 @@ export default async function PlatformAdminPage({
   }
 
   return (
-    <main className="platform-admin-page">
-      <header className="platform-admin-topbar">
-        <span className="platform-admin-brand"><span className="platform-admin-monogram">N</span><span>NSIKU <small>ADMINISTRAÇÃO DA PLATAFORMA</small></span></span>
-        <div className="platform-admin-identity"><span>{admin.name}</span><Link href="/workspace">Voltar ao espaço</Link></div>
-      </header>
-      <div className="platform-admin-content">
-        <div className="platform-admin-heading">
-          <div><span className="eyebrow">CENTRO DE GESTÃO · FASE COMERCIAL</span><h1>Uma plataforma, sob controlo.</h1><p>Planos, parceiros fundadores e indicadores comerciais da NSIKU.</p></div>
-          <span className="platform-admin-mode"><i /> PAGAMENTOS REAIS DESATIVADOS</span>
+    <AdminLayout admin={admin}>
+      <div className="p-6 lg:p-8 space-y-6">
+
+        {/* Page header */}
+        <div>
+          <span className="eyebrow"><span className="eyebrow-line" />CENTRO DE GESTÃO</span>
+          <h1 className="workspace-heading" style={{ fontFamily: 'Georgia, serif', fontSize: 'clamp(28px,3.5vw,38px)', fontWeight: 400, letterSpacing: '-0.03em', margin: '14px 0 7px' }}>
+            Plataforma NSIKU.
+          </h1>
+          <p style={{ fontSize: 12, color: '#7e7b73' }}>
+            Planos, promoções, subscrições e indicadores comerciais.
+          </p>
         </div>
-        {result && notices[result] && <p className={`platform-admin-notice${result.endsWith('error') || result.endsWith('invalid') || result.endsWith('reached') ? ' platform-admin-notice--error' : ''}`} role="status">{notices[result]}</p>}
-        <section className="platform-metrics" aria-label="Indicadores comerciais">
-          <article className="platform-metric platform-metric--featured"><span>MRR prevista</span><strong>{formatKz(metrics.monthlyRecurringRevenue)}</strong><small>Estimativa; não representa receita liquidada</small></article>
-          <article className="platform-metric"><span>ARR prevista</span><strong>{formatKz(metrics.annualRecurringRevenue)}</strong><small>Projeção da MRR atual</small></article>
-          <article className="platform-metric"><span>Escritórios registados</span><strong>{metrics.firms}</strong><small>Todos os estados</small></article>
-          <article className="platform-metric"><span>Subscrições ativas</span><strong>{metrics.activeSubscriptions}</strong><small>{metrics.trials} em período experimental</small></article>
-          <article className="platform-metric"><span>Pagamentos pendentes</span><strong>{metrics.pendingPayments}</strong><small>Sem confirmação automática</small></article>
-          <article className="platform-metric"><span>Expiram em 30 dias</span><strong>{metrics.expiringSoon}</strong><small>Subscrições ativas</small></article>
-          <article className="platform-metric"><span>Ofertas aplicadas</span><strong>{metrics.promotionalSubscriptions}</strong><small>{metrics.churnedThisMonth} canceladas nos últimos 30 dias</small></article>
-          <article className="platform-metric"><span>Conversão teste → ativa</span><strong>{metrics.conversionRate}%</strong><small>Entre subscrições ativas e em teste</small></article>
-        </section>
-        <p className="platform-admin-caution">O ambiente Stripe permanece apenas para testes. Nenhuma cobrança é iniciada nem uma subscrição ativada por este painel.</p>
-        <Link className="button-secondary admin-support-link" href="/platform-admin/support">Abrir centro de suporte <span aria-hidden="true">→</span></Link>
+
+        {/* Result notification */}
+        {result && notices[result] && (
+          <div
+            className={`rounded-2xl p-4 text-sm font-medium ${
+              result.endsWith('error') || result.endsWith('invalid') || result.endsWith('reached')
+                ? 'bg-red-500/10 border border-red-500/25 text-red-400'
+                : 'bg-emerald-500/10 border border-emerald-500/25 text-emerald-400'
+            }`}
+            role="status"
+          >
+            {notices[result]}
+          </div>
+        )}
+
+        {/* Primary KPIs */}
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <MetricCard
+            title="MRR Prevista"
+            value={formatKz(metrics.monthlyRecurringRevenue)}
+            subtitle="Estimativa mensal recorrente"
+            icon={DollarSign}
+            color="gold"
+          />
+          <MetricCard
+            title="ARR Prevista"
+            value={formatKz(metrics.annualRecurringRevenue)}
+            subtitle="Projeção anual da MRR"
+            icon={TrendingUp}
+            color="green"
+          />
+          <MetricCard
+            title="Escritórios"
+            value={metrics.firms}
+            subtitle={`${metrics.activeSubscriptions} subscrições ativas`}
+            icon={Building2}
+            color="ink"
+          />
+          <MetricCard
+            title="Conversão"
+            value={`${metrics.conversionRate}%`}
+            subtitle="Teste → subscrição ativa"
+            icon={Percent}
+            color="amber"
+          />
+        </div>
+
+        {/* Secondary KPIs */}
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <MetricCard
+            title="Subscrições ativas"
+            value={metrics.activeSubscriptions}
+            subtitle={`${metrics.trials} em período de teste`}
+            icon={CheckCircle2}
+            color="green"
+          />
+          <MetricCard
+            title="Pagamentos pendentes"
+            value={metrics.pendingPayments}
+            subtitle="Aguardam confirmação manual"
+            icon={Clock}
+            color="amber"
+          />
+          <MetricCard
+            title="A expirar em 30 dias"
+            value={metrics.expiringSoon}
+            subtitle="Subscrições ativas próximas do fim"
+            icon={AlertCircle}
+            color="red"
+          />
+          <MetricCard
+            title="Com promoção"
+            value={metrics.promotionalSubscriptions}
+            subtitle={`${metrics.churnedThisMonth} canceladas este mês`}
+            icon={HeadphonesIcon}
+            color="gold"
+          />
+        </div>
+
+        {/* Quick links */}
+        <div className="flex flex-wrap gap-3">
+          <Link href="/platform-admin/support" className="button-secondary" style={{ display: 'inline-flex', alignItems: 'center', gap: 8, minHeight: 40, padding: '0 16px', border: '1px solid var(--nsiku-border)', borderRadius: 4, background: '#fffefa', color: '#7e7b73', fontSize: 11, fontWeight: 600, textDecoration: 'none' }}>
+            <HeadphonesIcon className="h-4 w-4" />
+            Centro de suporte
+          </Link>
+        </div>
+
+        {/* Main console */}
         <PlatformAdminConsole
           plans={plans}
           promotions={promotions.map((promotion) => ({ ...promotion, usedCount: usageByPromotion.get(promotion.id) ?? 0 }))}
@@ -158,8 +248,9 @@ export default async function PlatformAdminPage({
           paymentTransactions={recentTransactions}
           metrics={metrics}
         />
+
       </div>
-    </main>
+    </AdminLayout>
   )
 }
 

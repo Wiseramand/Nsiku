@@ -92,7 +92,7 @@ export default async function ApprovalWorkflowsPage({ searchParams }: { searchPa
   const resultMessage = workflowMessages[params.result ?? ''] ?? ''
   return (
     <WorkspaceShell
-      user={{ name: context.session.user.name, email: context.session.user.email }}
+      user={{ id: context.session.user.id, name: context.session.user.name, email: context.session.user.email }}
       firm={firm}
       permissions={context.permissions}
     >

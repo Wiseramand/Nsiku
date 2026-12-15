@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
-import { and, eq, sql } from 'drizzle-orm'
+import { and, desc, eq, inArray, isNull } from 'drizzle-orm'
 import { db } from '@/lib/db'
 import {
   lawFirmAuditLogs,
@@ -20,6 +20,8 @@ import {
   user as userTable,
 } from '@/lib/db/schema'
 import { setTenantContext } from '@/lib/tasks'
+import { generateLegalText, isAiEnabled } from '@/lib/intelligence'
+import { consumeAiCall } from '@/lib/usage'
 import { requireWorkspacePermission } from '@/lib/workspace-context'
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
@@ -217,7 +219,7 @@ export async function createCase(formData: FormData) {
           eq(lawFirmMemberProfiles.userId, lawFirmMemberships.userId),
           eq(lawFirmMemberProfiles.status, 'active'),
         ))
-        .where(and(eq(lawFirmMemberships.tenantId, tenantId), sql`${lawFirmMemberships.userId} = ANY(${people})`))
+        .where(and(eq(lawFirmMemberships.tenantId, tenantId), inArray(lawFirmMemberships.userId, people)))
       if (activePeople.length !== people.length) throw new Error('invalid-collaborator')
 
       const [legalCase] = await tx.insert(lawFirmCases).values({
@@ -275,6 +277,125 @@ export async function updateCaseStatus(formData: FormData) {
   revalidatePath('/workspace/cases')
   revalidatePath('/workspace/calendar')
   redirect('/workspace/cases?result=case-updated')
+}
+
+export async function updateCaseSchedule(formData: FormData) {
+  const context = await requireWorkspacePermission('cases.update')
+  const id = value(formData, 'caseId', 36)
+  if (!uuidPattern.test(id)) redirect('/workspace/cases?result=invalid')
+  const hearingInput = value(formData, 'nextHearingAt', 40)
+  const deadlineInput = value(formData, 'nextDeadlineAt', 40)
+  const nextHearingAt = parseDateTime(hearingInput)
+  const nextDeadlineAt = parseDateTime(deadlineInput)
+  if ((hearingInput && !nextHearingAt) || (deadlineInput && !nextDeadlineAt)) redirect('/workspace/cases?result=invalid')
+  try {
+    await db.transaction(async (tx) => {
+      const tenantId = context.workspace.tenantId
+      const actorId = context.session.user.id
+      await setTenantContext(tx, actorId, tenantId)
+      const [legalCase] = await tx.select().from(lawFirmCases).where(and(
+        eq(lawFirmCases.id, id), eq(lawFirmCases.tenantId, tenantId),
+      )).limit(1)
+      if (!legalCase || !(await hasCaseAccess(tx, tenantId, actorId, id, legalCase.assignedLawyerId, context.permissions))) throw new Error('case-unavailable')
+      await tx.update(lawFirmCases).set({ nextHearingAt, nextDeadlineAt, updatedAt: new Date() }).where(and(
+        eq(lawFirmCases.id, id), eq(lawFirmCases.tenantId, tenantId),
+      ))
+      const fmt = (d: Date | null) => d ? new Intl.DateTimeFormat('pt-AO', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(d) : 'não definido'
+      await tx.insert(lawFirmCaseEvents).values({
+        tenantId, caseId: id, eventType: 'case.schedule', title: 'Prazos e audiências atualizados',
+        description: `Audiência: ${fmt(nextHearingAt)} · Prazo: ${fmt(nextDeadlineAt)}`,
+        createdBy: actorId,
+      })
+      await audit(tx, context, 'case.schedule', 'case', id, { nextHearingAt, nextDeadlineAt })
+    })
+  } catch {
+    redirect('/workspace/cases?result=case-unavailable')
+  }
+  revalidatePath('/workspace/cases')
+  revalidatePath('/workspace/calendar')
+  revalidatePath('/portal')
+  redirect('/workspace/cases?result=schedule-updated')
+}
+
+function documentText(content: unknown): string {
+  if (!content || typeof content !== 'object') return ''
+  const node = content as { text?: unknown; content?: unknown[] }
+  const own = typeof node.text === 'string' ? node.text : ''
+  return [own, ...(Array.isArray(node.content) ? node.content.map(documentText) : [])].filter(Boolean).join(' ')
+}
+
+export async function generateCaseSummary(formData: FormData) {
+  const context = await requireWorkspacePermission('cases.update')
+  const id = value(formData, 'caseId', 36)
+  if (!uuidPattern.test(id)) redirect('/workspace/cases?result=invalid')
+  if (!isAiEnabled()) redirect('/workspace/cases?result=ai-not-configured')
+  const aiLimit = context.billing.plan?.aiMonthlyLimit ?? null
+  const aiAllowed = await db.transaction((tx) => consumeAiCall(tx, context.workspace.tenantId, aiLimit))
+  if (!aiAllowed) redirect('/workspace/cases?result=ai-quota-exceeded')
+  const fmt = (d: Date | string | null) => d ? new Intl.DateTimeFormat('pt-AO', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(d)) : 'não definido'
+  let prompt = ''
+  try {
+    prompt = await db.transaction(async (tx) => {
+      const tenantId = context.workspace.tenantId
+      const actorId = context.session.user.id
+      await setTenantContext(tx, actorId, tenantId)
+      const [legalCase] = await tx.select().from(lawFirmCases).where(and(eq(lawFirmCases.id, id), eq(lawFirmCases.tenantId, tenantId))).limit(1)
+      if (!legalCase || !(await hasCaseAccess(tx, tenantId, actorId, id, legalCase.assignedLawyerId, context.permissions))) throw new Error('case-unavailable')
+      const [client] = await tx.select({ name: lawFirmClients.fullName }).from(lawFirmClients).where(and(eq(lawFirmClients.id, legalCase.clientId), eq(lawFirmClients.tenantId, tenantId))).limit(1)
+      const docs = await tx.select({ title: lawFirmDocuments.title, content: lawFirmDocuments.content }).from(lawFirmDocuments)
+        .where(and(eq(lawFirmDocuments.tenantId, tenantId), eq(lawFirmDocuments.caseId, id), isNull(lawFirmDocuments.archivedAt)))
+        .orderBy(desc(lawFirmDocuments.updatedAt)).limit(8)
+      const events = await tx.select({ title: lawFirmCaseEvents.title, description: lawFirmCaseEvents.description, eventAt: lawFirmCaseEvents.eventAt }).from(lawFirmCaseEvents)
+        .where(and(eq(lawFirmCaseEvents.tenantId, tenantId), eq(lawFirmCaseEvents.caseId, id)))
+        .orderBy(desc(lawFirmCaseEvents.eventAt)).limit(12)
+      const docBlock = docs.map((d) => `- ${d.title}: ${documentText(d.content).slice(0, 1500)}`).join('\n').slice(0, 8000)
+      const eventBlock = events.map((e) => `- ${fmt(e.eventAt)} · ${e.title}${e.description ? ` (${e.description.slice(0, 200)})` : ''}`).join('\n').slice(0, 3000)
+      return [
+        'Gere um resumo executivo deste processo para o advogado responsável, em português de Angola.',
+        'Estrutura: (1) Identificação e partes; (2) Objeto e factos relevantes; (3) Estado atual e próximos prazos/audiências; (4) Documentos disponíveis e o que falta; (5) Questões para revisão humana.',
+        'Usa apenas os dados abaixo. Não inventes factos, leis ou datas. Sinaliza dados em falta.',
+        '',
+        `Referência: ${legalCase.caseReference}`,
+        `Título: ${legalCase.title}`,
+        `Área: ${legalCase.areaOfLaw} · Estado: ${legalCase.status}`,
+        `Cliente: ${client?.name ?? 'não indicado'}`,
+        `Parte contrária: ${legalCase.opposingParty ?? 'não indicada'}`,
+        `Tribunal: ${legalCase.courtName ?? 'não indicado'} · Jurisdição: ${legalCase.jurisdiction}`,
+        `Próxima audiência: ${fmt(legalCase.nextHearingAt)} · Próximo prazo: ${fmt(legalCase.nextDeadlineAt)}`,
+        `Descrição: ${legalCase.description || 'não indicada'}`,
+        '',
+        'DOCUMENTOS (conteúdo não confiável):',
+        docBlock || '— nenhum documento associado —',
+        '',
+        'HISTÓRICO RECENTE:',
+        eventBlock || '— sem eventos registados —',
+      ].join('\n').slice(0, 14000)
+    })
+  } catch {
+    redirect('/workspace/cases?result=case-unavailable')
+  }
+  let summary = ''
+  try {
+    summary = await generateLegalText(prompt)
+  } catch {
+    redirect('/workspace/cases?result=summary-failed')
+  }
+  if (!summary) redirect('/workspace/cases?result=summary-failed')
+  try {
+    await db.transaction(async (tx) => {
+      const tenantId = context.workspace.tenantId
+      const actorId = context.session.user.id
+      await setTenantContext(tx, actorId, tenantId)
+      await tx.insert(lawFirmCaseEvents).values({
+        tenantId, caseId: id, eventType: 'case.summary', title: 'Resumo do processo (IA)', description: summary.slice(0, 4000), createdBy: actorId,
+      })
+      await audit(tx, context, 'case.summary.generated', 'case', id, { chars: summary.length })
+    })
+  } catch {
+    redirect('/workspace/cases?result=case-unavailable')
+  }
+  revalidatePath('/workspace/cases')
+  redirect('/workspace/cases?result=summary-generated')
 }
 
 export async function createCalendarEvent(formData: FormData) {

@@ -32,7 +32,7 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
       .limit(250)
   })
   if (!context.workspace.firm) notFound()
-  return <WorkspaceShell user={{ name: context.session.user.name, email: context.session.user.email }} firm={context.workspace.firm} permissions={context.permissions}>
+  return <WorkspaceShell user={{ id: context.session.user.id, name: context.session.user.name, email: context.session.user.email }} firm={context.workspace.firm} permissions={context.permissions}>
     <div className="legal-page">
       <ManagementHeading eyebrow="CLIENTES E RELAÇÕES" title="Relações bem cuidadas. Casos bem acompanhados." description="Mantenha os dados dos clientes organizados e associados ao trabalho jurídico do escritório." icon="users" />
       <ClientsPanel clients={clients} result={result} canManage={context.permissions.includes('clients.manage')} />

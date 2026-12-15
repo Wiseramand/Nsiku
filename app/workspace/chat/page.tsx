@@ -94,7 +94,7 @@ export default async function InternalChatPage({ searchParams }: { searchParams:
 
   if (!context.workspace.firm) notFound()
   return (
-    <WorkspaceShell user={{ name: context.session.user.name, email: context.session.user.email }} firm={context.workspace.firm} permissions={context.permissions}>
+    <WorkspaceShell user={{ id: context.session.user.id, name: context.session.user.name, email: context.session.user.email }} firm={context.workspace.firm} permissions={context.permissions}>
       <div className="workspace-heading chat-page-heading">
         <div><span className="eyebrow">COMUNICAÇÃO INTERNA</span><h1>Uma equipa, uma conversa.</h1><p>Coordene o trabalho do escritório em grupos privados e organizados.</p></div>
         <span className="date-chip">{data.conversations.length} {data.conversations.length === 1 ? 'GRUPO' : 'GRUPOS'}</span>

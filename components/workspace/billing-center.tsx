@@ -52,20 +52,48 @@ type Payment = {
   createdAt: Date
 }
 
+type Usage = {
+  seatsUsed: number
+  userLimit: number | null
+  storageUsedMb: number
+  storageLimitMb: number | null
+  aiUsed: number
+  aiLimit: number | null
+}
+
+function UsageMeter({ label, used, limit, format }: { label: string; used: number; limit: number | null; format: (value: number) => string }) {
+  const percent = limit && limit > 0 ? Math.min(100, Math.round((used / limit) * 100)) : 0
+  const nearLimit = limit !== null && limit > 0 && used / limit >= 0.9
+  return (
+    <div className="usage-meter">
+      <div className="usage-meter-head"><span>{label}</span><strong>{format(used)}{limit !== null ? ` de ${format(limit)}` : ' · ilimitado'}</strong></div>
+      {limit !== null && <div className="usage-meter-track" role="progressbar" aria-valuenow={used} aria-valuemin={0} aria-valuemax={limit} aria-label={label}><span className={nearLimit ? 'usage-meter-fill--alert' : ''} style={{ width: `${percent}%` }} /></div>}
+    </div>
+  )
+}
+
 export function BillingCenter({
   firmName,
   plans,
   subscriptions,
   payments,
   result,
+  billingState,
+  graceEndsAt,
+  usage,
 }: {
   firmName: string
   plans: Plan[]
   subscriptions: Subscription[]
   payments: Payment[]
   result: string
+  billingState: string
+  graceEndsAt: Date | null
+  usage: Usage
 }) {
-  const activeSubscription = subscriptions.find((subscription) => subscription.status === 'active')
+  const now = Date.now()
+  const activeSubscription = subscriptions.find((subscription) => subscription.status === 'active' && (!subscription.currentPeriodEnd || subscription.currentPeriodEnd.getTime() > now))
+  const expiredSubscription = subscriptions.find((subscription) => subscription.status === 'expired' || (subscription.status === 'active' && subscription.currentPeriodEnd !== null && subscription.currentPeriodEnd.getTime() <= now))
   const hasPending = subscriptions.some((subscription) => ['pending', 'trial', 'past_due'].includes(subscription.status))
 
   return (
@@ -77,6 +105,15 @@ export function BillingCenter({
       {result && notices[result] && <p className={`billing-notice${['invalid-request', 'subscription-exists', 'plan-unavailable', 'price-unavailable', 'promotion-unavailable', 'promotion-full', 'payment-error', 'transfer-details-invalid', 'transfer-submit-error'].includes(result) ? ' billing-notice--error' : ''}`} role="status">{notices[result]}</p>}
       <div className="billing-safety-note"><strong>Pagamentos manuais em preparação</strong><p>Não existe um provedor de pagamento ativo. Os dados bancários oficiais ainda não foram configurados; peça-os à equipa NSIKU antes de transferir. Nunca envie fundos para uma conta não confirmada.</p></div>
       {activeSubscription && <section className="billing-current-card"><div><span className="eyebrow">SUBSCRIÇÃO ATUAL</span><h2>{activeSubscription.planName ?? activeSubscription.planId}</h2><p>{activeSubscription.billingInterval === 'annual' ? 'Plano anual' : 'Plano mensal'} · {formatKz(activeSubscription.priceKz)} / {activeSubscription.billingInterval === 'annual' ? 'ano' : 'mês'}</p></div><span className="billing-state">Ativa até {formatDate(activeSubscription.currentPeriodEnd)}</span></section>}
+      {expiredSubscription && !activeSubscription && <section className="billing-current-card billing-current-card--expired"><div><span className="eyebrow">SUBSCRIÇÃO EXPIRADA</span><h2>{expiredSubscription.planName ?? expiredSubscription.planId}</h2><p>{billingState === 'grace' && graceEndsAt ? `Período de tolerância até ${formatDate(graceEndsAt)}. Renove para manter o acesso do escritório.` : 'O período terminou. Gere um novo pedido de pagamento para reativar o plano.'}</p></div><span className="billing-state billing-state--expired">Renovação necessária</span></section>}
+      <section className="billing-usage-card" aria-label="Utilização do plano">
+        <div className="billing-panel-heading"><div><span className="eyebrow">UTILIZAÇÃO DO PLANO</span><h2>Limites deste mês</h2></div></div>
+        <div className="usage-meters">
+          <UsageMeter label="Utilizadores" used={usage.seatsUsed} limit={usage.userLimit} format={(value) => String(Math.round(value))} />
+          <UsageMeter label="Armazenamento de ficheiros" used={usage.storageUsedMb} limit={usage.storageLimitMb} format={(value) => `${new Intl.NumberFormat('pt-AO', { maximumFractionDigits: 0 }).format(value)} MB`} />
+          <UsageMeter label="Análises IA (mês corrente)" used={usage.aiUsed} limit={usage.aiLimit} format={(value) => String(Math.round(value))} />
+        </div>
+      </section>
       <section className="billing-layout" aria-label="Planos e pedidos de pagamento">
         <div className="billing-panel">
           <div className="billing-panel-heading"><div><span className="eyebrow">PLANOS NSIKU</span><h2>Escolha a configuração do seu escritório</h2></div></div>

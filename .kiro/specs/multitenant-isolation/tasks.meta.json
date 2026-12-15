@@ -1,0 +1,275 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "1. Criar app_role com privilégios limitados (CREATE ROLE app_role; GRANT SELECT/INSERT/UPDATE/DELETE sem BYPASSRLS) – Requisitos: 3.1; Duração: 2 min": [
+      {
+        "executionId": "7a3f6320-ac57-4958-ba36-de348e069aa3",
+        "chatSessionId": "sess_0438c317-b1ef-4271-91a7-4a3df5d5f5d0",
+        "timestamp": 1797023156545
+      },
+      {
+        "executionId": "7a3f6320-ac57-4958-ba36-de348e069aa3",
+        "chatSessionId": "sess_0438c317-b1ef-4271-91a7-4a3df5d5f5d0",
+        "timestamp": 1797023171106
+      }
+    ],
+    "2. Criar função current_tenant_id() (READ: app.tenant_id setting) – Requisitos: 2.3, 3.2; Dependências: 1; Duração: 2 min": [
+      {
+        "executionId": "7a3f6320-ac57-4958-ba36-de348e069aa3",
+        "chatSessionId": "sess_0438c317-b1ef-4271-91a7-4a3df5d5f5d0",
+        "timestamp": 1797023156686
+      },
+      {
+        "executionId": "7a3f6320-ac57-4958-ba36-de348e069aa3",
+        "chatSessionId": "sess_0438c317-b1ef-4271-91a7-4a3df5d5f5d0",
+        "timestamp": 1797023187303
+      }
+    ],
+    "3. Criar função validate_tenant_exists() (EXISTS query on law_firms) – Requisitos: 2.3; Dependências: 1; Duração: 2 min": [
+      {
+        "executionId": "7a3f6320-ac57-4958-ba36-de348e069aa3",
+        "chatSessionId": "sess_0438c317-b1ef-4271-91a7-4a3df5d5f5d0",
+        "timestamp": 1797023156913
+      },
+      {
+        "executionId": "7a3f6320-ac57-4958-ba36-de348e069aa3",
+        "chatSessionId": "sess_0438c317-b1ef-4271-91a7-4a3df5d5f5d0",
+        "timestamp": 1797023201491
+      }
+    ],
+    "4. GRANT SELECT em law_firms, law_firm_memberships, law_firm_roles para validação pré-RLS – Requisitos: 2.4; Dependências: 1; Duração: 1 min": [
+      {
+        "executionId": "7a3f6320-ac57-4958-ba36-de348e069aa3",
+        "chatSessionId": "sess_0438c317-b1ef-4271-91a7-4a3df5d5f5d0",
+        "timestamp": 1797023157062
+      },
+      {
+        "executionId": "7a3f6320-ac57-4958-ba36-de348e069aa3",
+        "chatSessionId": "sess_0438c317-b1ef-4271-91a7-4a3df5d5f5d0",
+        "timestamp": 1797023216059
+      }
+    ],
+    "5. Implementar withTenantContextSafe() middleware com 5 validações sequenciais (tenantId obrigatório, UUID válido, tenant existe, user é membro, membership ativo) – Requisitos: 1.1-1.6, 3.1; Dependências: 1-4; Duração: 25 min": [
+      {
+        "executionId": "7a3f6320-ac57-4958-ba36-de348e069aa3",
+        "chatSessionId": "sess_0438c317-b1ef-4271-91a7-4a3df5d5f5d0",
+        "timestamp": 1797023157191
+      },
+      {
+        "executionId": "7a3f6320-ac57-4958-ba36-de348e069aa3",
+        "chatSessionId": "sess_0438c317-b1ef-4271-91a7-4a3df5d5f5d0",
+        "timestamp": 1797023240195
+      },
+      {
+        "executionId": "8b775828-9cda-4aee-ac1c-49d8d07f04af",
+        "chatSessionId": "sess_0438c317-b1ef-4271-91a7-4a3df5d5f5d0",
+        "timestamp": 1797023842616
+      },
+      {
+        "executionId": "8b775828-9cda-4aee-ac1c-49d8d07f04af",
+        "chatSessionId": "sess_0438c317-b1ef-4271-91a7-4a3df5d5f5d0",
+        "timestamp": 1797024385331
+      }
+    ],
+    "6. Implementar auditLog() helper para registar access_denied e operações – Requisitos: 12.1-12.3; Dependências: 1-4; Duração: 10 min": [
+      {
+        "executionId": "7a3f6320-ac57-4958-ba36-de348e069aa3",
+        "chatSessionId": "sess_0438c317-b1ef-4271-91a7-4a3df5d5f5d0",
+        "timestamp": 1797023157325
+      },
+      {
+        "executionId": "8b775828-9cda-4aee-ac1c-49d8d07f04af",
+        "chatSessionId": "sess_0438c317-b1ef-4271-91a7-4a3df5d5f5d0",
+        "timestamp": 1797024399677
+      }
+    ],
+    "7. Integrar withTenantContextSafe() em 3+ rotas existentes (GET /api/workspace/cases, POST /api/workspace/cases, GET /api/workspace/notifications) com testes locais – Requisitos: 4.1-4.6, 5.1-5.6; Dependências: 5, 6; Duração: 30 min": [
+      {
+        "executionId": "7a3f6320-ac57-4958-ba36-de348e069aa3",
+        "chatSessionId": "sess_0438c317-b1ef-4271-91a7-4a3df5d5f5d0",
+        "timestamp": 1797023157470
+      },
+      {
+        "executionId": "7a3f6320-ac57-4958-ba36-de348e069aa3",
+        "chatSessionId": "sess_0438c317-b1ef-4271-91a7-4a3df5d5f5d0",
+        "timestamp": 1797023658331
+      },
+      {
+        "executionId": "8b775828-9cda-4aee-ac1c-49d8d07f04af",
+        "chatSessionId": "sess_0438c317-b1ef-4271-91a7-4a3df5d5f5d0",
+        "timestamp": 1797023842867
+      }
+    ],
+    "8. Validar middleware com testes: active member sucede; non-member/inactive/invalid falham com 400/403 – Requisitos: 1.3-1.5; Dependências: 5-7; Duração: 15 min": [
+      {
+        "executionId": "7a3f6320-ac57-4958-ba36-de348e069aa3",
+        "chatSessionId": "sess_0438c317-b1ef-4271-91a7-4a3df5d5f5d0",
+        "timestamp": 1797023157597
+      }
+    ],
+    "9. Criar SQL script para 20 TT: 4 políticas × 20 = 80 (SELECT, INSERT, UPDATE, DELETE; pattern: tenantId = current_tenant_id()) – Requisitos: 3.3, 5.1, 5.2; Dependências: 2, 3; Duração: 15 min": [
+      {
+        "executionId": "7a3f6320-ac57-4958-ba36-de348e069aa3",
+        "chatSessionId": "sess_0438c317-b1ef-4271-91a7-4a3df5d5f5d0",
+        "timestamp": 1797023157706
+      },
+      {
+        "executionId": "8b775828-9cda-4aee-ac1c-49d8d07f04af",
+        "chatSessionId": "sess_0438c317-b1ef-4271-91a7-4a3df5d5f5d0",
+        "timestamp": 1797024417299
+      }
+    ],
+    "10. Criar SQL script para 16 IN: 4 políticas × 16 = 64 com parent validation subquery (SELECT, INSERT, UPDATE, DELETE) – Requisitos: 3.3, 3.5, 6.1, 6.2, 6.3; Dependências: 2, 3; Duração: 20 min": [
+      {
+        "executionId": "7a3f6320-ac57-4958-ba36-de348e069aa3",
+        "chatSessionId": "sess_0438c317-b1ef-4271-91a7-4a3df5d5f5d0",
+        "timestamp": 1797023157839
+      }
+    ],
+    "11. Criar SQL script para law_firm_audit_logs: 2 políticas (SELECT, INSERT); REVOKE UPDATE, DELETE – Requisitos: 7.2, 12.4; Dependências: 2, 3; Duração: 5 min": [
+      {
+        "executionId": "7a3f6320-ac57-4958-ba36-de348e069aa3",
+        "chatSessionId": "sess_0438c317-b1ef-4271-91a7-4a3df5d5f5d0",
+        "timestamp": 1797023157992
+      },
+      {
+        "executionId": "8b775828-9cda-4aee-ac1c-49d8d07f04af",
+        "chatSessionId": "sess_0438c317-b1ef-4271-91a7-4a3df5d5f5d0",
+        "timestamp": 1797028306000
+      }
+    ],
+    "12. Validar SQL scripts (syntax, table names, policy names) sem executar – Requisitos: 13.1; Dependências: 9-11; Duração: 10 min": [
+      {
+        "executionId": "7a3f6320-ac57-4958-ba36-de348e069aa3",
+        "chatSessionId": "sess_0438c317-b1ef-4271-91a7-4a3df5d5f5d0",
+        "timestamp": 1797023158120
+      }
+    ],
+    "13. ENABLE ROW LEVEL SECURITY + executar script RLS para 1ª tabela TT; verificar contagem de policies = 4 – Requisitos: 3.2, 3.3; Dependências: 9, 12; Duração: 5 min": [
+      {
+        "executionId": "7a3f6320-ac57-4958-ba36-de348e069aa3",
+        "chatSessionId": "sess_0438c317-b1ef-4271-91a7-4a3df5d5f5d0",
+        "timestamp": 1797023158241
+      }
+    ],
+    "14. Teste funcional: SELECT/INSERT/UPDATE/DELETE com app_role no contexto correto do tenant (expect sucesso) – Requisitos: 3.4, 14.1; Dependências: 13; Duração: 10 min": [
+      {
+        "executionId": "7a3f6320-ac57-4958-ba36-de348e069aa3",
+        "chatSessionId": "sess_0438c317-b1ef-4271-91a7-4a3df5d5f5d0",
+        "timestamp": 1797023158356
+      }
+    ],
+    "15. Teste isolamento: SELECT/INSERT com app_role em contexto de outro tenant (expect 0 rows / erro) – Requisitos: 3.4, 14.1; Dependências: 13; Duração: 10 min": [
+      {
+        "executionId": "7a3f6320-ac57-4958-ba36-de348e069aa3",
+        "chatSessionId": "sess_0438c317-b1ef-4271-91a7-4a3df5d5f5d0",
+        "timestamp": 1797023158657
+      }
+    ],
+    "16. Executar script RLS para 19 TT restantes (batch); verificar contagem final = 80 – Requisitos: 3.2, 3.3; Dependências: 13-15; Duração: 10 min": [
+      {
+        "executionId": "7a3f6320-ac57-4958-ba36-de348e069aa3",
+        "chatSessionId": "sess_0438c317-b1ef-4271-91a7-4a3df5d5f5d0",
+        "timestamp": 1797023158824
+      }
+    ],
+    "17. Teste batch: Validar isolamento cruzado entre 20 TT; Firma A não vê dados de Firma B – Requisitos: 14.1-14.2; Dependências: 16; Duração: 20 min": [
+      {
+        "executionId": "7a3f6320-ac57-4958-ba36-de348e069aa3",
+        "chatSessionId": "sess_0438c317-b1ef-4271-91a7-4a3df5d5f5d0",
+        "timestamp": 1797023159036
+      }
+    ],
+    "18. Executar script RLS para 16 IN; verificar contagem final = 80 + 64 = 144 – Requisitos: 3.3, 3.5; Dependências: 10, 12, 16; Duração: 15 min": [
+      {
+        "executionId": "7a3f6320-ac57-4958-ba36-de348e069aa3",
+        "chatSessionId": "sess_0438c317-b1ef-4271-91a7-4a3df5d5f5d0",
+        "timestamp": 1797023159256
+      }
+    ],
+    "19. Teste parent validation: INSERT child com parent de outra firma (expect erro via RLS subquery) – Requisitos: 3.5, 6.1, 14.1; Dependências: 18; Duração: 15 min": [
+      {
+        "executionId": "7a3f6320-ac57-4958-ba36-de348e069aa3",
+        "chatSessionId": "sess_0438c317-b1ef-4271-91a7-4a3df5d5f5d0",
+        "timestamp": 1797023159442
+      }
+    ],
+    "20. Executar script RLS para law_firm_audit_logs; verificar INSERT funciona, UPDATE/DELETE rejeitados – Requisitos: 3.3, 7.2; Dependências: 11, 12; Duração: 5 min": [
+      {
+        "executionId": "7a3f6320-ac57-4958-ba36-de348e069aa3",
+        "chatSessionId": "sess_0438c317-b1ef-4271-91a7-4a3df5d5f5d0",
+        "timestamp": 1797023159661
+      }
+    ],
+    "21. Teste: Cross-tenant SELECT isolamento (Firma A SELECT retorna apenas casos de A; Firma B não vê casos de A) – Requisitos: 3.4, 14.1, 14.3; Dependências: 16-19; Duração: 20 min": [
+      {
+        "executionId": "7a3f6320-ac57-4958-ba36-de348e069aa3",
+        "chatSessionId": "sess_0438c317-b1ef-4271-91a7-4a3df5d5f5d0",
+        "timestamp": 1797023160119
+      }
+    ],
+    "22. Teste: Inherited parent validation (law_firm_case_members INSERT com parent de outra firma falha por RLS subquery) – Requisitos: 3.5, 6.1, 14.1; Dependências: 18-19; Duração: 15 min": [
+      {
+        "executionId": "7a3f6320-ac57-4958-ba36-de348e069aa3",
+        "chatSessionId": "sess_0438c317-b1ef-4271-91a7-4a3df5d5f5d0",
+        "timestamp": 1797023160477
+      }
+    ],
+    "23. Teste: Auditoria imutável (INSERT audit sucede; UPDATE rejeitado por REVOKE; DELETE rejeitado por REVOKE) – Requisitos: 7.2, 12.1, 12.4; Dependências: 20; Duração: 10 min": [
+      {
+        "executionId": "7a3f6320-ac57-4958-ba36-de348e069aa3",
+        "chatSessionId": "sess_0438c317-b1ef-4271-91a7-4a3df5d5f5d0",
+        "timestamp": 1797023160810
+      }
+    ],
+    "24. Teste: Pooling SET LOCAL transaction-scoped (Tx1 contexto A, Tx2 contexto B; nenhuma contaminação; Tx3 sem SET LOCAL retorna 0 rows) – Requisitos: 3.2, 3.4, 8.1; Dependências: 16-20; Duração: 15 min": [
+      {
+        "executionId": "7a3f6320-ac57-4958-ba36-de348e069aa3",
+        "chatSessionId": "sess_0438c317-b1ef-4271-91a7-4a3df5d5f5d0",
+        "timestamp": 1797023161172
+      }
+    ],
+    "25. Teste: Regressão error handling (400 Bad Request: missing/invalid; 403 Forbidden: tenant not found/not member/inactive; auditado) – Requisitos: 1.4, 3.4, 12.3, 14.2; Dependências: 5-8; Duração: 15 min": [
+      {
+        "executionId": "7a3f6320-ac57-4958-ba36-de348e069aa3",
+        "chatSessionId": "sess_0438c317-b1ef-4271-91a7-4a3df5d5f5d0",
+        "timestamp": 1797023161553
+      }
+    ],
+    "26. Verificação: Contar RLS policies em pg_policies; `SELECT COUNT(*) WHERE policyname LIKE 'tenant_isolation_%'` → expect 144 – Requisitos: 14.3; Dependências: 16-20; Duração: 2 min": [
+      {
+        "executionId": "7a3f6320-ac57-4958-ba36-de348e069aa3",
+        "chatSessionId": "sess_0438c317-b1ef-4271-91a7-4a3df5d5f5d0",
+        "timestamp": 1797023161879
+      }
+    ],
+    "27. Verificação: Teste com app_role (não-superuser): SELECT sem SET LOCAL → 0 linhas; SELECT com SET LOCAL → isolado por tenant – Requisitos: 3.1, 3.4, 14.3; Dependências: 16-20; Duração: 10 min": [
+      {
+        "executionId": "7a3f6320-ac57-4958-ba36-de348e069aa3",
+        "chatSessionId": "sess_0438c317-b1ef-4271-91a7-4a3df5d5f5d0",
+        "timestamp": 1797023162208
+      }
+    ],
+    "28. Verificação: Teste concorrência (5 transações paralelas, cada uma com SET LOCAL diferente, cada uma insere 1 caso, cada uma vê apenas seus casos) – Requisitos: 3.2, 5.6, 14.5; Dependências: 16-20; Duração: 15 min": [
+      {
+        "executionId": "7a3f6320-ac57-4958-ba36-de348e069aa3",
+        "chatSessionId": "sess_0438c317-b1ef-4271-91a7-4a3df5d5f5d0",
+        "timestamp": 1797023162545
+      }
+    ],
+    "29. Verificação: Teste regressão suite (todos os cenários de erro, isolamento, auditoria, pooling) – Requisitos: 14.1-14.5; Dependências: 21-25; Duração: 20 min": [
+      {
+        "executionId": "7a3f6320-ac57-4958-ba36-de348e069aa3",
+        "chatSessionId": "sess_0438c317-b1ef-4271-91a7-4a3df5d5f5d0",
+        "timestamp": 1797023163283
+      }
+    ],
+    "30. Verificação: Revisar audit logs para anomalias; contar access_denied eventos; zero cross-tenant leakage – Requisitos: 12.1-12.4; Dependências: 26-29; Duração: 10 min": [
+      {
+        "executionId": "7a3f6320-ac57-4958-ba36-de348e069aa3",
+        "chatSessionId": "sess_0438c317-b1ef-4271-91a7-4a3df5d5f5d0",
+        "timestamp": 1797023163520
+      }
+    ]
+  }
+}

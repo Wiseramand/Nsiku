@@ -1,0 +1,52 @@
+name: CI
+
+on:
+  push:
+    branches: [main, 'feature/**']
+  pull_request:
+    branches: [main]
+
+jobs:
+  quality:
+    name: Typecheck + unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm test:unit
+
+  build-and-isolation:
+    name: Production build + RLS isolation (live DB)
+    runs-on: ubuntu-latest
+    needs: quality
+    # Requires repository secrets:
+    #   NSIKU_DATABASE_URL        — app_role connection string (pooler) of a DEV branch
+    #   NSIKU_BETTER_AUTH_SECRET  — any valid secret for build-time auth config
+    # Without them the DB-dependent steps are skipped (never run against production).
+    env:
+      DATABASE_URL: ${{ secrets.NSIKU_DATABASE_URL }}
+      BETTER_AUTH_SECRET: ${{ secrets.NSIKU_BETTER_AUTH_SECRET }}
+      BETTER_AUTH_URL: http://localhost:3000
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: RLS isolation suite
+        if: env.DATABASE_URL != ''
+        run: pnpm test:rls
+      - name: Production build
+        if: env.DATABASE_URL != ''
+        run: pnpm build
+      - name: Skip notice
+        if: env.DATABASE_URL == ''
+        run: echo "::notice::NSIKU_DATABASE_URL secret not set — build and RLS isolation skipped. Configure repository secrets to enable."
