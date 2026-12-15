@@ -1,78 +1,8 @@
 import Link from 'next/link'
-import { ArrowDownToLine, Bell, CalendarDays, Check, CheckCircle2, ChevronRight, CircleAlert, ClipboardCheck, Clock3, FileText, List, Plus, RotateCcw, ShieldCheck, SquareKanban, UserRound, UsersRound } from 'lucide-react'
-import {
-  addTaskComment,
-  createTask,
-  decideTaskApproval,
-  markNotificationRead,
-  reviewTask,
-  submitTaskForApproval,
-  updateTaskStatus,
-} from '@/app/workspace/tasks/actions'
-import { TaskAttachmentUploader } from '@/components/workspace/task-attachments'
-
-type TaskView = 'kanban' | 'list' | 'calendar'
-type TaskStatus = 'pending' | 'in_progress' | 'awaiting_review' | 'awaiting_approval' | 'completed' | 'rejected' | 'cancelled'
-
-type TaskComment = { id: string; body: string; userId: string; userName: string; createdAt: Date }
-type TaskApproval = { id: string; attempt: number; stepNumber: number; approverUserId: string; approverName: string; decision: string; comment: string; actedAt: Date | null }
-type TaskAttachment = { id: string; fileName: string; contentType: string; sizeBytes: number; createdAt: Date }
-type TaskItem = {
-  id: string
-  title: string
-  description: string
-  createdBy: string
-  creatorName: string
-  assigneeUserId: string | null
-  assigneeName: string
-  assignmentType: string
-  supervisorUserId: string | null
-  supervisorName: string | null
-  relatedCaseReference: string | null
-  priority: string
-  status: string
-  approvalWorkflowId: string | null
-  approvalAttempt: number
-  dueAt: Date | null
-  completedAt: Date | null
-  createdAt: Date
-  canUpdate: boolean
-  currentApproval: TaskApproval | null
-  approvals: TaskApproval[]
-  comments: TaskComment[]
-  attachments: TaskAttachment[]
-  collaborators: { id: string; name: string }[]
-}
-
-type TaskBoardData = {
-  currentUserId: string
-  members: { id: string; name: string; email: string; role: string }[]
-  approvers: { id: string; name: string; email: string; role: string }[]
-  departments: { id: string; name: string }[]
-  workflows: { id: string; name: string; isActive: boolean; steps: { stepNumber: number; approverUserId: string; approverName: string }[] }[]
-  tasks: TaskItem[]
-  notifications: { id: string; taskId: string | null; notificationType: string; title: string; body: string; createdAt: Date }[]
-  canManage: boolean
-  canApprove: boolean
-  canReadApprovals: boolean
-}
-
-const statusLabels: Record<TaskStatus, string> = {
-  pending: 'Pendente',
-  in_progress: 'Em curso',
-  awaiting_review: 'Aguarda revisão',
-  awaiting_approval: 'Aguarda aprovação',
-  completed: 'Concluída',
-  rejected: 'Rejeitada',
-  cancelled: 'Cancelada',
-}
-
-const priorityLabels: Record<string, string> = {
-  low: 'Baixa',
-  normal: 'Normal',
-  high: 'Alta',
-  urgent: 'Urgente',
-}
+import { Bell, CalendarDays, Check, ChevronRight, CircleAlert, ClipboardCheck, Clock3, List, Plus, ShieldCheck, SquareKanban, UserRound } from 'lucide-react'
+import { createTask, markNotificationRead } from '@/app/workspace/tasks/actions'
+import { TaskCard } from '@/components/workspace/task-card'
+import { formatDate, isOverdue, type TaskBoardData, type TaskItem, type TaskView } from '@/components/workspace/task-types'
 
 const resultMessages: Record<string, string> = {
   'task-created': 'Tarefa criada e distribuída à equipa.',
@@ -94,132 +24,6 @@ const resultMessages: Record<string, string> = {
   invalid: 'Verifique os campos e tente novamente.',
 }
 
-function formatDate(value: Date | null, options?: Intl.DateTimeFormatOptions) {
-  if (!value) return 'Sem prazo'
-  return new Intl.DateTimeFormat('pt-AO', options ?? { day: '2-digit', month: 'short', year: 'numeric' }).format(value)
-}
-
-function isOverdue(task: TaskItem) {
-  return Boolean(task.dueAt && task.dueAt < new Date() && !['completed', 'cancelled'].includes(task.status))
-}
-
-function TaskCard({ task, data, view }: { task: TaskItem; data: TaskBoardData; view: TaskView }) {
-  const overdue = isOverdue(task)
-  const currentStep = task.currentApproval?.approverUserId === data.currentUserId
-  const canDecide = data.canApprove && currentStep && task.status === 'awaiting_approval'
-  const returnView = view
-  const latestApproval = task.approvals.filter((approval) => approval.attempt === task.approvalAttempt)
-
-  return (
-    <article id={`task-${task.id}`} className={`task-card task-card--${task.status}${overdue ? ' task-card--overdue' : ''}`}>
-      <div className="task-card-topline">
-        <span className={`task-priority task-priority--${task.priority}`}><span aria-hidden="true" />{priorityLabels[task.priority] ?? task.priority}</span>
-        <span className={`task-status task-status--${task.status}`}>{statusLabels[task.status as TaskStatus] ?? task.status}</span>
-      </div>
-      <h3>{task.title}</h3>
-      {task.description && <p className="task-description">{task.description}</p>}
-      <div className="task-meta-grid">
-        <div><span>Atribuída a</span><strong>{task.assigneeName}</strong></div>
-        <div><span>Prazo</span><strong className={overdue ? 'task-deadline task-deadline--overdue' : 'task-deadline'}>{task.dueAt ? formatDate(task.dueAt, { day: '2-digit', month: 'short' }) : 'Sem prazo'}{overdue && <span className="overdue-pill">Em atraso</span>}</strong></div>
-      </div>
-      {(task.relatedCaseReference || task.supervisorName) && (
-        <div className="task-reference-row">
-          {task.relatedCaseReference && <span><FileText aria-hidden="true" /> Processo {task.relatedCaseReference}</span>}
-          {task.supervisorName && <span><ShieldCheck aria-hidden="true" /> {task.supervisorName}</span>}
-        </div>
-      )}
-      {task.collaborators.length > 0 && (
-        <div className="task-collaborators"><UsersRound aria-hidden="true" /><span>{task.collaborators.map(({ name }) => name).join(', ')}</span></div>
-      )}
-
-      {task.canUpdate && !['completed', 'cancelled'].includes(task.status) && (
-        <div className="task-actions">
-          {task.status === 'pending' && <form action={updateTaskStatus}><input type="hidden" name="taskId" value={task.id} /><input type="hidden" name="status" value="in_progress" /><input type="hidden" name="returnView" value={returnView} /><button className="button-secondary" type="submit"><Clock3 aria-hidden="true" /> Iniciar</button></form>}
-          {['in_progress', 'rejected', 'pending'].includes(task.status) && (task.approvalWorkflowId || task.supervisorUserId) && (
-            <form action={submitTaskForApproval}><input type="hidden" name="taskId" value={task.id} /><input type="hidden" name="returnView" value={returnView} /><button className="button-secondary" type="submit"><ClipboardCheck aria-hidden="true" /> {task.supervisorUserId ? 'Submeter para revisão' : 'Submeter para aprovação'}</button></form>
-          )}
-          {['in_progress', 'rejected', 'pending'].includes(task.status) && !task.approvalWorkflowId && !task.supervisorUserId && (
-            <form action={updateTaskStatus}><input type="hidden" name="taskId" value={task.id} /><input type="hidden" name="status" value="completed" /><input type="hidden" name="returnView" value={returnView} /><button className="button-primary task-complete-button" type="submit"><Check aria-hidden="true" /> Concluir</button></form>
-          )}
-          {data.canManage && <form action={updateTaskStatus}><input type="hidden" name="taskId" value={task.id} /><input type="hidden" name="status" value="cancelled" /><input type="hidden" name="returnView" value={returnView} /><button className="task-cancel-button" type="submit">Cancelar</button></form>}
-        </div>
-      )}
-      {task.canUpdate && task.status === 'awaiting_review' && (data.canManage || task.supervisorUserId === data.currentUserId) && (
-        <form action={reviewTask} className="approval-decision-form">
-          <input type="hidden" name="taskId" value={task.id} /><input type="hidden" name="returnView" value={returnView} />
-          <label className="task-field-label">Comentário <span className="optional-label">OBRIGATÓRIO PARA REJEITAR OU DEVOLVER</span><textarea className="management-input management-textarea" name="comment" maxLength={2000} placeholder="Registe a revisão ou indique as alterações necessárias." /></label>
-          <div className="approval-decision-buttons"><button className="button-primary task-complete-button" type="submit" name="decision" value="approved"><CheckCircle2 aria-hidden="true" /> Validar revisão</button><button className="button-secondary" type="submit" name="decision" value="revision_requested"><RotateCcw aria-hidden="true" /> Pedir alteração</button><button className="task-reject-button" type="submit" name="decision" value="rejected">Rejeitar</button></div>
-        </form>
-      )}
-
-      {(task.status === 'awaiting_approval' || task.status === 'awaiting_review') && task.currentApproval && (
-        <div className={canDecide || (task.status === 'awaiting_review' && task.supervisorUserId === data.currentUserId) ? 'approval-current approval-current--mine' : 'approval-current'}>
-          <div className="approval-current-copy"><span>{task.status === 'awaiting_review' ? (task.supervisorUserId === data.currentUserId ? 'A sua revisão é a próxima' : 'Revisão interna') : canDecide ? 'A sua decisão é a próxima' : 'Etapa atual'}</span><strong>{task.currentApproval.approverName}</strong></div>
-          <span className="approval-step-count">{task.currentApproval.stepNumber === 0 ? 'REVISÃO' : `ETAPA ${task.currentApproval.stepNumber}`}</span>
-        </div>
-      )}
-      {canDecide && (
-        <form action={decideTaskApproval} className="approval-decision-form">
-          <input type="hidden" name="taskId" value={task.id} />
-          <input type="hidden" name="returnView" value={returnView} />
-          <label className="task-field-label">Comentário <span className="optional-label">OBRIGATÓRIO PARA REJEITAR OU DEVOLVER</span><textarea className="management-input management-textarea" name="comment" maxLength={2000} placeholder="Registe a decisão ou indique as alterações necessárias." /></label>
-          <div className="approval-decision-buttons">
-            <button className="button-primary task-complete-button" type="submit" name="decision" value="approved"><CheckCircle2 aria-hidden="true" /> Aprovar</button>
-            <button className="button-secondary" type="submit" name="decision" value="revision_requested"><RotateCcw aria-hidden="true" /> Pedir revisão</button>
-            <button className="task-reject-button" type="submit" name="decision" value="rejected">Rejeitar</button>
-          </div>
-        </form>
-      )}
-
-      {task.approvals.length > 0 && (
-        <details className="task-subsection task-approval-history">
-          <summary><ClipboardCheck aria-hidden="true" /><span>Histórico de revisão e aprovação</span><ChevronRight aria-hidden="true" /></summary>
-          <ol className="approval-timeline">
-            {latestApproval.map((approval) => (
-              <li key={approval.id} className={`approval-event approval-event--${approval.decision}`}>
-                <span className="approval-event-dot" />
-                <div><strong>{approval.approverName}</strong><span>{approval.stepNumber === 0 ? 'Revisão interna' : `Etapa ${approval.stepNumber}`} · {approval.decision === 'pending' ? 'Pendente' : approval.decision === 'revision_requested' ? 'Revisão solicitada' : approval.decision === 'cancelled' ? 'Interrompida' : approval.decision === 'approved' ? 'Aprovada' : 'Rejeitada'}</span>
-                  {approval.comment && <p>{approval.comment}</p>}
-                  {approval.actedAt && <small>{formatDate(approval.actedAt, { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}</small>}
-                </div>
-              </li>
-            ))}
-          </ol>
-        </details>
-      )}
-
-      <details className="task-subsection task-activity">
-        <summary><span>Atividade</span><span className="task-activity-count">{task.comments.length + task.attachments.length}</span><ChevronRight aria-hidden="true" /></summary>
-        <div className="task-activity-content">
-          {task.attachments.length > 0 && (
-            <div className="task-attachment-list">
-              {task.attachments.map((attachment) => (
-                <a className="task-attachment-link" href={`/api/workspace/attachments/${attachment.id}`} key={attachment.id}>
-                  <FileText aria-hidden="true" /><span><strong>{attachment.fileName}</strong><small>{(attachment.sizeBytes / 1024 / 1024).toFixed(1)} MB</small></span><ArrowDownToLine aria-hidden="true" />
-                </a>
-              ))}
-            </div>
-          )}
-          {task.canUpdate && <TaskAttachmentUploader taskId={task.id} />}
-          <div className="task-comment-list">
-            {task.comments.map((comment) => (
-              <div className="task-comment" key={comment.id}><span className="task-comment-avatar">{comment.userName.slice(0, 1).toUpperCase()}</span><div><strong>{comment.userName}<small>{formatDate(comment.createdAt, { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}</small></strong><p>{comment.body}</p></div></div>
-            ))}
-            {!task.comments.length && <p className="task-empty-activity">Ainda não há comentários.</p>}
-          </div>
-          <form action={addTaskComment} className="task-comment-form">
-            <input type="hidden" name="taskId" value={task.id} /><input type="hidden" name="returnView" value={returnView} />
-            <label className="sr-only" htmlFor={`comment-${task.id}`}>Adicionar comentário à tarefa {task.title}</label>
-            <textarea id={`comment-${task.id}`} className="management-input management-textarea" name="body" maxLength={2000} minLength={2} placeholder="Escreva uma atualização para a equipa…" required />
-            <button className="button-secondary" type="submit">Comentar</button>
-          </form>
-        </div>
-      </details>
-      <div className="task-card-footer"><span>Criada por {task.creatorName}</span><span>{formatDate(task.createdAt)}</span></div>
-    </article>
-  )
-}
-
 function NewTaskForm({ data, view }: { data: TaskBoardData; view: TaskView }) {
   return (
     <details className="task-create-panel" open={data.canManage}>
@@ -232,14 +36,17 @@ function NewTaskForm({ data, view }: { data: TaskBoardData; view: TaskView }) {
           <label className="task-field-label">Atribuir a<select className="management-input" name="assignee" required defaultValue=""><option value="" disabled>Selecione</option><optgroup label="Pessoas">{data.members.map((member) => <option key={member.id} value={`user:${member.id}`}>{member.name}</option>)}</optgroup>{data.departments.length > 0 && <optgroup label="Departamentos">{data.departments.map((department) => <option key={department.id} value={`department:${department.id}`}>{department.name}</option>)}</optgroup>}</select></label>
           <label className="task-field-label">Prioridade<select className="management-input" name="priority" defaultValue="normal"><option value="low">Baixa</option><option value="normal">Normal</option><option value="high">Alta</option><option value="urgent">Urgente</option></select></label>
         </div>
-        <div className="task-form-row">
-          <label className="task-field-label">Prazo<input className="management-input" type="datetime-local" name="dueAt" /></label>
-          <label className="task-field-label">Referência do processo <span className="optional-label">OPCIONAL</span><input className="management-input" name="relatedCaseReference" maxLength={80} placeholder="Ex.: NS-2026/014" /></label>
-        </div>
-        <label className="task-field-label">Supervisor revisor <span className="optional-label">OPCIONAL</span><select className="management-input" name="supervisorUserId" defaultValue=""><option value="">Sem revisão interna</option>{data.approvers.map((member) => <option key={member.id} value={member.id}>{member.name}</option>)}</select></label>
-        {data.members.length > 1 && <label className="task-field-label">Colaboradores <span className="optional-label">OPCIONAL · CTRL/CMD PARA ESCOLHER MAIS DE UM</span><select className="management-input task-multi-select" name="collaborator" multiple size={Math.min(data.members.length, 4)}>{data.members.filter((member) => member.id !== data.currentUserId).map((member) => <option key={member.id} value={member.id}>{member.name}</option>)}</select></label>}
-        <label className="task-field-label">Fluxo de aprovação <span className="optional-label">OPCIONAL</span><select className="management-input" name="workflowId" defaultValue=""><option value="">Sem aprovação obrigatória</option>{data.workflows.map((workflow) => <option key={workflow.id} value={workflow.id}>{workflow.name} · {workflow.steps.length} {workflow.steps.length === 1 ? 'etapa' : 'etapas'}</option>)}</select></label>
-        {!data.workflows.length && data.canReadApprovals && <p className="task-form-note">Pode configurar etapas de revisão em <Link href="/workspace/tasks/workflows">Fluxos de aprovação</Link>.</p>}
+        <label className="task-field-label">Prazo<input className="management-input" type="datetime-local" name="dueAt" /></label>
+        <details className="form-advanced">
+          <summary><Plus size={14} aria-hidden="true" /> Mais opções <span className="optional-label">PROCESSO, SUPERVISOR, COLABORADORES, FLUXO</span></summary>
+          <div className="form-advanced-body">
+            <label className="task-field-label">Referência do processo <span className="optional-label">OPCIONAL</span><input className="management-input" name="relatedCaseReference" maxLength={80} placeholder="Ex.: NS-2026/014" /></label>
+            <label className="task-field-label">Supervisor revisor <span className="optional-label">OPCIONAL</span><select className="management-input" name="supervisorUserId" defaultValue=""><option value="">Sem revisão interna</option>{data.approvers.map((member) => <option key={member.id} value={member.id}>{member.name}</option>)}</select></label>
+            {data.members.length > 1 && <label className="task-field-label">Colaboradores <span className="optional-label">OPCIONAL · CTRL/CMD PARA ESCOLHER MAIS DE UM</span><select className="management-input task-multi-select" name="collaborator" multiple size={Math.min(data.members.length, 4)}>{data.members.filter((member) => member.id !== data.currentUserId).map((member) => <option key={member.id} value={member.id}>{member.name}</option>)}</select></label>}
+            <label className="task-field-label">Fluxo de aprovação <span className="optional-label">OPCIONAL</span><select className="management-input" name="workflowId" defaultValue=""><option value="">Sem aprovação obrigatória</option>{data.workflows.map((workflow) => <option key={workflow.id} value={workflow.id}>{workflow.name} · {workflow.steps.length} {workflow.steps.length === 1 ? 'etapa' : 'etapas'}</option>)}</select></label>
+            {!data.workflows.length && data.canReadApprovals && <p className="task-form-note">Pode configurar etapas de revisão em <Link href="/workspace/tasks/workflows">Fluxos de aprovação</Link>.</p>}
+          </div>
+        </details>
         <button className="button-primary task-create-submit" type="submit"><Plus aria-hidden="true" /> Criar tarefa</button>
       </form>
     </details>
