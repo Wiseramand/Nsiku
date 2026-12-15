@@ -39,7 +39,7 @@ export default async function SignInAdminPage() {
         <div className="auth-card">
           <div className="auth-heading"><span className="eyebrow">ADMINISTRAÇÃO</span><h2>Iniciar sessão</h2><p>Acesso exclusivo para administradores da plataforma.</p></div>
           <AdminAuthForm />
-          <p className="auth-legal">Ao continuar, confirma que leu a política de privacidade e os termos de utilização do serviço.</p>
+          <p className="auth-legal">Ao continuar, confirma que leu a <a href="/privacidade">política de privacidade</a> e os <a href="/termos">termos de utilização</a> do serviço.</p>
         </div>
         <footer className="auth-panel-footer"><span>© 2026 NSIKU</span><span>PLATAFORMA JURÍDICA SEGURA</span></footer>
       </section>

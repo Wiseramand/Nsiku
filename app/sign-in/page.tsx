@@ -30,7 +30,7 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
         <div className="auth-card">
           <div className="auth-heading"><span className="eyebrow">ÁREA RESERVADA</span><h2>Bem-vindo de volta</h2><p>Aceda ao espaço de trabalho do seu escritório.</p></div>
           <AuthForm mode="sign-in" redirectTo={redirectTo} />
-          <p className="auth-legal">Ao continuar, confirma que leu a política de privacidade e os termos de utilização do serviço.</p>
+          <p className="auth-legal">Ao continuar, confirma que leu a <a href="/privacidade">política de privacidade</a> e os <a href="/termos">termos de utilização</a> do serviço.</p>
         </div>
         <footer className="auth-panel-footer"><span>© 2026 NSIKU</span><span>PLATAFORMA JURÍDICA SEGURA</span></footer>
       </section>

@@ -179,7 +179,7 @@ export function InstitutionalSite({ plans = [] }: { plans?: DbPlan[] }) {
 
       <section className="site-materials section-container" id="contacto"><div className="site-materials-copy"><span className="site-kicker">MATERIAIS PARA A SUA EQUIPA</span><h2>Apresente a NSIKU<br /><em>à sua maneira.</em></h2><p>Explore os materiais comerciais, personalize a mensagem para o seu escritório e exporte uma versão pronta a partilhar.</p><Link className="site-button site-button--dark" href="/materiais-comerciais">Abrir kit comercial <ArrowRight aria-hidden="true" /></Link></div><div className="site-material-preview"><div className="site-doc-top"><BrandMark compact /><span>APRESENTAÇÃO · 2026</span></div><div className="site-doc-rule" /><span className="site-doc-label">GESTÃO JURÍDICA, COM MAIS CLAREZA</span><strong>NSIKU</strong><p>Uma plataforma. Múltiplas áreas.<br />Uma advocacia mais eficiente.</p><div className="site-doc-bottom"><span>LUANDA, ANGOLA</span><span>01 / 03</span></div></div></section>
 
-      <footer className="site-footer"><Link href="/" aria-label="NSIKU — início"><BrandMark compact /></Link><span>Uma plataforma. Múltiplas áreas. Uma advocacia mais eficiente.</span><small>© {new Date().getFullYear()} NSIKU · LEGAL INTELLIGENCE &amp; MANAGEMENT</small></footer>
+      <footer className="site-footer"><Link href="/" aria-label="NSIKU — início"><BrandMark compact /></Link><span>Uma plataforma. Múltiplas áreas. Uma advocacia mais eficiente.</span><nav className="site-footer-links" aria-label="Legal"><Link href="/termos">Termos de Utilização</Link><Link href="/privacidade">Política de Privacidade</Link></nav><small>© {new Date().getFullYear()} NSIKU · LEGAL INTELLIGENCE &amp; MANAGEMENT</small></footer>
     </main>
   )
 }
