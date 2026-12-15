@@ -1,4 +1,4 @@
-import { bigint, boolean, date, integer, jsonb, numeric, pgTable, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core'
+import { bigint, boolean, date, integer, jsonb, numeric, pgTable, primaryKey, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core'
 
 export const user = pgTable('user', {
   id: text('id').primaryKey(),
@@ -569,6 +569,13 @@ export const nsikuFirmSubscriptions = pgTable('nsiku_firm_subscriptions', {
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 })
+
+export const nsikuAiUsage = pgTable('nsiku_ai_usage', {
+  firmId: uuid('firm_id').notNull().references(() => lawFirms.id, { onDelete: 'cascade' }),
+  month: text('month').notNull(),
+  calls: integer('calls').notNull().default(0),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [primaryKey({ columns: [table.firmId, table.month] })])
 
 export const nsikuPaymentTransactions = pgTable('nsiku_payment_transactions', {
   id: uuid('id').primaryKey().defaultRandom(),

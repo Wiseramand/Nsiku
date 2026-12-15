@@ -5,6 +5,7 @@ import { auth } from '@/lib/auth'
 import { db } from '@/lib/db'
 import { lawFirmCases, lawFirmClientMessages, lawFirmClientPortalAccess, lawFirmClients, lawFirmDocuments, lawFirmFinancialRecords, lawFirmMemberships, lawFirms } from '@/lib/db/schema'
 import { setTenantContext } from '@/lib/tasks'
+import { getFirmBilling } from '@/lib/subscription'
 import { requestClientMeeting, sendClientPortalMessage } from '@/app/workspace/portal/actions'
 import { LeaveSessionButton } from '@/components/auth/leave-session-button'
 
@@ -49,7 +50,7 @@ export default async function ClientPortalPage({ searchParams }: { searchParams:
       await tx.update(lawFirmClientMessages).set({ readAt: new Date() })
         .where(and(eq(lawFirmClientMessages.tenantId, access.tenantId), eq(lawFirmClientMessages.clientId, client.id), eq(lawFirmClientMessages.senderType, 'firm'), isNull(lawFirmClientMessages.readAt)))
     }
-    return { firmName: firm?.name ?? 'NSIKU', clientName: client.name, cases, documents, records: records.filter((record) => ['invoice', 'payment'].includes(record.recordType)), messages, unreadFromFirm }
+    return { tenantId: access.tenantId, firmName: firm?.name ?? 'NSIKU', clientName: client.name, cases, documents, records: records.filter((record) => ['invoice', 'payment'].includes(record.recordType)), messages, unreadFromFirm }
   })
   if (!data) {
     const [membership] = await db.transaction(async (tx) => {
@@ -68,6 +69,26 @@ export default async function ClientPortalPage({ searchParams }: { searchParams:
             <span className="eyebrow">PORTAL DO CLIENTE</span>
             <h1>O seu acesso ainda não foi activado.</h1>
             <p>Peça ao seu escritório o <strong>link de acesso ao portal</strong>. Quando o receber por WhatsApp ou e-mail, abra-o e escolha uma palavra-passe — o acesso fica pronto na hora.</p>
+            <LeaveSessionButton label="Entrar com outra conta" redirectTo="/portal/entrar" />
+          </section>
+        </div>
+        <footer className="client-portal-footer portal-auth-footer"><span>NSIKU · INFORMAÇÃO PROTEGIDA</span><span>Este portal apresenta apenas informação autorizada pelo seu escritório.</span></footer>
+      </main>
+    )
+  }
+  const billing = await getFirmBilling(data.tenantId)
+  if (billing.suspended || !billing.modules.includes('portal')) {
+    return (
+      <main className="portal-auth-page">
+        <header className="client-portal-topbar">
+          <a className="client-portal-brand" href="/portal"><span className="client-portal-mark" aria-hidden="true">NS</span><span>NSIKU<small>PORTAL DO CLIENTE</small></span></a>
+          <div className="client-portal-user"><span>ESPAÇO SEGURO</span><span>{session.user.email}</span></div>
+        </header>
+        <div className="portal-auth-body">
+          <section className="portal-auth-card">
+            <span className="eyebrow">PORTAL DO CLIENTE</span>
+            <h1>O portal está temporariamente indisponível.</h1>
+            <p>O acesso ao portal do cliente não está ativo neste momento para <strong>{data.firmName}</strong>. Contacte o seu escritório para mais informações.</p>
             <LeaveSessionButton label="Entrar com outra conta" redirectTo="/portal/entrar" />
           </section>
         </div>

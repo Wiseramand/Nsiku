@@ -82,6 +82,7 @@ const resultCopy: Record<string, string> = {
   'summary-generated': 'Resumo do processo gerado e adicionado à cronologia.',
   'summary-failed': 'Não foi possível gerar o resumo. Tente novamente dentro de momentos.',
   'ai-not-configured': 'O resumo com IA ainda não está configurado neste ambiente. Defina AI_GATEWAY_API_KEY para ativar.',
+  'ai-quota-exceeded': 'Atingiu o limite mensal de análises IA do seu plano. Melhore o plano ou aguarde pelo próximo mês.',
   'event-created': 'Evento adicionado à agenda do escritório.',
   'event-updated': 'Estado do evento atualizado.',
   invalid: 'Verifique os campos obrigatórios e tente novamente.',

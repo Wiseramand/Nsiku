@@ -13,7 +13,7 @@ function field(formData: FormData, key: string, maxLength = 300) {
 }
 
 async function requireFirmAdmin() {
-  const context = await requireWorkspacePermission('dashboard.read')
+  const context = await requireWorkspacePermission('dashboard.read', { allowWhenSuspended: true })
   if (context.workspace.roleCode !== 'firm_admin') notFound()
   return context
 }
@@ -34,10 +34,13 @@ export async function createManualBankPayment(formData: FormData) {
   try {
     await db.transaction(async (tx) => {
       await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${firmId}, 0))`)
-      const [existing] = await tx.select({ id: nsikuFirmSubscriptions.id }).from(nsikuFirmSubscriptions)
+      const [existing] = await tx.select({ id: nsikuFirmSubscriptions.id, status: nsikuFirmSubscriptions.status, currentPeriodEnd: nsikuFirmSubscriptions.currentPeriodEnd })
+        .from(nsikuFirmSubscriptions)
         .where(and(eq(nsikuFirmSubscriptions.firmId, firmId), inArray(nsikuFirmSubscriptions.status, ['pending', 'active', 'trial', 'past_due'])))
         .orderBy(desc(nsikuFirmSubscriptions.createdAt)).limit(1)
-      if (existing) throw new Error('subscription-exists')
+      // Renovação: uma subscrição activa mas já fora do período não bloqueia um novo pedido.
+      const stillCurrent = existing && (existing.status !== 'active' || !existing.currentPeriodEnd || existing.currentPeriodEnd.getTime() > Date.now())
+      if (existing && stillCurrent) throw new Error('subscription-exists')
 
       const [plan] = await tx.select().from(nsikuPlans)
         .where(and(eq(nsikuPlans.id, planId), eq(nsikuPlans.isActive, true))).limit(1)

@@ -3,7 +3,9 @@ import { and, eq } from 'drizzle-orm'
 import { type NextRequest, NextResponse } from 'next/server'
 import { withTenantContextSafe, BadRequestError, ForbiddenError } from '@/lib/db/tenant-context'
 import { lawFirmTaskAttachments } from '@/lib/db/schema'
+import { getFirmBilling } from '@/lib/subscription'
 import { auditTaskAction, canUpdateTask, getTaskForUser, getTaskParticipants, notifyUsers, type TaskContext } from '@/lib/tasks'
+import { getStorageUsedBytes } from '@/lib/usage'
 import { getWorkspaceContext } from '@/lib/workspace-context'
 
 const MAX_UPLOAD_BYTES = 15 * 1024 * 1024
@@ -84,6 +86,18 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     return NextResponse.json({ error: 'Não foi possível validar o acesso à tarefa.' }, { status: 500 })
   }
   if (!taskAvailable) return NextResponse.json({ error: 'Tarefa não encontrada ou sem acesso.' }, { status: 404 })
+
+  const billing = await getFirmBilling(tenantId)
+  if (billing.suspended) {
+    return NextResponse.json({ error: 'A subscrição do escritório está suspensa. Renove o plano para anexar ficheiros.' }, { status: 403 })
+  }
+  const storageLimitMb = billing.plan?.storageLimitMb ?? null
+  if (storageLimitMb !== null) {
+    const usedBytes = await withTenantContextSafe(tenantId, userId, { ipAddress, userAgent }, (tx) => getStorageUsedBytes(tx, tenantId))
+    if (usedBytes + file.size > storageLimitMb * 1024 * 1024) {
+      return NextResponse.json({ error: `Limite de armazenamento do plano atingido (${storageLimitMb} MB). Remova anexos antigos ou melhore o plano.` }, { status: 413 })
+    }
+  }
 
   let uploadedBlob: Awaited<ReturnType<typeof put>>
   try {

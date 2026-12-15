@@ -13,7 +13,7 @@ export const metadata = { title: 'Centro de suporte | NSIKU' }
 const statusLabels: Record<string, string> = { open: 'Aberto', pending: 'A aguardar resposta', resolved: 'Resolvido', closed: 'Fechado' }
 
 export default async function SupportPage({ searchParams }: { searchParams: Promise<{ result?: string }> }) {
-  const context = await requireWorkspacePermission('dashboard.read')
+  const context = await requireWorkspacePermission('dashboard.read', { allowWhenSuspended: true })
   const firm = context.workspace.firm
   if (!firm) notFound()
   const { result } = await searchParams

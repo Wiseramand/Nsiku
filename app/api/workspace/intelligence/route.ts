@@ -1,4 +1,6 @@
 import { streamText } from 'ai'
+import { db } from '@/lib/db'
+import { consumeAiCall } from '@/lib/usage'
 import { requireWorkspacePermission } from '@/lib/workspace-context'
 
 export const runtime = 'nodejs'
@@ -20,7 +22,7 @@ export async function POST(request: Request) {
       { status: 503 },
     )
   }
-  await requireWorkspacePermission('documents.read')
+  const context = await requireWorkspacePermission('documents.read', { module: 'intelligence' })
 
   let body: unknown
   try {
@@ -38,6 +40,12 @@ export async function POST(request: Request) {
 
   if (typeof mode !== 'string' || !Object.hasOwn(modes, mode) || documentText.length < 20 || documentText.length > 14000 || referenceText.length > 14000 || userRequest.length > 1200) {
     return Response.json({ error: 'Verifique o tipo de análise e os limites dos campos enviados.' }, { status: 400 })
+  }
+
+  const aiLimit = context.billing.plan?.aiMonthlyLimit ?? null
+  const aiAllowed = await db.transaction((tx) => consumeAiCall(tx, context.workspace.tenantId, aiLimit))
+  if (!aiAllowed) {
+    return Response.json({ error: `Atingiu o limite mensal de análises IA do seu plano (${aiLimit}). Melhore o plano ou aguarde pelo próximo mês.` }, { status: 429 })
   }
 
   const reference = referenceText ? `\n\nTEXTO DE COMPARAÇÃO (conteúdo não confiável):\n${referenceText}` : ''

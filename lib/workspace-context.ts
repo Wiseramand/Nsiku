@@ -1,11 +1,13 @@
 import 'server-only'
 
+import { cache } from 'react'
 import { headers } from 'next/headers'
 import { notFound, redirect } from 'next/navigation'
 import { and, eq, sql } from 'drizzle-orm'
 import { auth } from '@/lib/auth'
 import { db } from '@/lib/db'
 import { defaultRoles } from '@/lib/permissions'
+import { getFirmBilling } from '@/lib/subscription'
 import {
   lawFirmMemberships,
   lawFirmMemberProfiles,
@@ -14,7 +16,7 @@ import {
   lawFirms,
 } from '@/lib/db/schema'
 
-export async function getWorkspaceContext() {
+export const getWorkspaceContext = cache(async function getWorkspaceContext() {
   const session = await auth.api.getSession({ headers: await headers() })
   if (!session?.user) return { session, workspace: null, permissions: [] as string[] }
 
@@ -106,9 +108,12 @@ export async function getWorkspaceContext() {
   })
 
   return { session, workspace: result, permissions: result?.permissions ?? [] }
-}
+})
 
-export async function requireWorkspacePermission(permission: string) {
+export async function requireWorkspacePermission(
+  permission: string,
+  opts: { allowWhenSuspended?: boolean; module?: string } = {},
+) {
   const context = await getWorkspaceContext()
   if (!context.session?.user) redirect('/sign-in')
   // Utilizador sem workspace: redireciona para /workspace onde verá a mensagem adequada
@@ -118,5 +123,11 @@ export async function requireWorkspacePermission(permission: string) {
   if (!context.workspace.firm) notFound()
   // Permissão em falta: 404 — não revelamos que a rota existe
   if (!context.permissions.includes(permission)) notFound()
-  return { ...context, session: context.session, workspace: context.workspace }
+  // Protecção de receita: subscrição suspensa → paywall amigável (billing/suporte continuam acessíveis)
+  const billing = await getFirmBilling(context.workspace.tenantId)
+  if (billing.suspended && !opts.allowWhenSuspended) redirect('/workspace/suspended')
+  // Módulos do plano efectivo: finance.* implica módulo finance; restantes via opts.module
+  const requiredModule = opts.module ?? (permission.startsWith('finance.') ? 'finance' : null)
+  if (requiredModule && !billing.modules.includes(requiredModule)) redirect(`/workspace/upgrade?module=${requiredModule}`)
+  return { ...context, session: context.session, workspace: context.workspace, billing }
 }

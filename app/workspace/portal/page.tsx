@@ -23,7 +23,7 @@ const resultLabels: Record<string, string> = {
 }
 
 export default async function FirmPortalPage({ searchParams }: { searchParams: Promise<{ result?: string }> }) {
-  const context = await requireWorkspacePermission('clients.manage')
+  const context = await requireWorkspacePermission('clients.manage', { module: 'portal' })
   if (!context.workspace.firm) notFound()
   const { result } = await searchParams
   const headerStore = await headers()

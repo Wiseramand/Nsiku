@@ -2044,3 +2044,26 @@ a { color: inherit; }
   .contratar-step-label { font-size: 8px; }
 }
 
+/* Protecção de receita: banner de subscrição, utilização do plano, upsell */
+.billing-banner { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 22px; border-bottom: 1px solid; font-size: 11px; line-height: 1.5; }
+.billing-banner a { font-weight: 600; text-decoration: none; white-space: nowrap; }
+.billing-banner--info { background: #f4f1e8; border-color: #e5dfcd; color: #6f6753; }
+.billing-banner--info a { color: #88734a; }
+.billing-banner--warning { background: #fffae6; border-color: #e6d5af; color: #7a5c2a; }
+.billing-banner--warning a { color: #987944; }
+.billing-banner--danger { background: #fbf3f0; border-color: #ead8d2; color: #9a4d3d; }
+.billing-banner--danger a { color: #9a3f36; }
+.billing-usage-card { padding: 18px; border: 1px solid #e7e3d9; border-radius: 4px; background: var(--nsiku-paper); }
+.usage-meters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.usage-meter-head { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 6px; color: #8a867c; font-size: 9px; }
+.usage-meter-head strong { color: #454238; font-size: 9px; }
+.usage-meter-track { height: 6px; overflow: hidden; border-radius: 3px; background: #efede7; }
+.usage-meter-track span { display: block; height: 100%; border-radius: 3px; background: #987944; }
+.usage-meter-track .usage-meter-fill--alert { background: #c8384a; }
+.billing-current-card--expired { border-color: #5a3a30; background: linear-gradient(115deg, #3a2b24, #241a15); }
+.upgrade-benefits { display: grid; gap: 8px; margin: 0; padding-left: 18px; color: #5c594f; font-size: 11px; line-height: 1.6; }
+@media (max-width: 900px) {
+  .usage-meters { grid-template-columns: 1fr; }
+  .billing-banner { flex-direction: column; align-items: flex-start; gap: 6px; }
+}
+

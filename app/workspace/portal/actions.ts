@@ -17,6 +17,7 @@ import {
 } from '@/lib/db/schema'
 import { notifyUsers, setTenantContext } from '@/lib/tasks'
 import { getFirmClientRecipients } from '@/lib/portal'
+import { getFirmBilling } from '@/lib/subscription'
 import { requireWorkspacePermission } from '@/lib/workspace-context'
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
@@ -186,6 +187,8 @@ export async function sendClientPortalMessage(formData: FormData) {
       .orderBy(desc(lawFirmClientPortalAccess.createdAt)).limit(1)
     if (!portalAccess) return null
     await setTenantContext(tx, session.user.id, portalAccess.tenantId)
+    const billing = await getFirmBilling(portalAccess.tenantId)
+    if (billing.suspended || !billing.modules.includes('portal')) return null
     await tx.insert(lawFirmClientMessages).values({
       tenantId: portalAccess.tenantId, clientId: portalAccess.clientId, senderUserId: session.user.id, senderType: 'client', body,
     })
@@ -230,6 +233,8 @@ export async function requestClientMeeting(formData: FormData) {
       .orderBy(desc(lawFirmClientPortalAccess.createdAt)).limit(1)
     if (!portalAccess) return null
     await setTenantContext(tx, session.user.id, portalAccess.tenantId)
+    const billing = await getFirmBilling(portalAccess.tenantId)
+    if (billing.suspended || !billing.modules.includes('portal')) return null
     const messageBody = `Pedido de reunião — ${subject}${preferredLabel ? ` · preferência ${preferredLabel}` : ''}${note ? `\n${note}` : ''}`
     await tx.insert(lawFirmClientMessages).values({
       tenantId: portalAccess.tenantId, clientId: portalAccess.clientId, senderUserId: session.user.id, senderType: 'client', body: messageBody,

@@ -21,6 +21,7 @@ import {
 } from '@/lib/db/schema'
 import { setTenantContext } from '@/lib/tasks'
 import { generateLegalText, isAiEnabled } from '@/lib/intelligence'
+import { consumeAiCall } from '@/lib/usage'
 import { requireWorkspacePermission } from '@/lib/workspace-context'
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
@@ -328,6 +329,9 @@ export async function generateCaseSummary(formData: FormData) {
   const id = value(formData, 'caseId', 36)
   if (!uuidPattern.test(id)) redirect('/workspace/cases?result=invalid')
   if (!isAiEnabled()) redirect('/workspace/cases?result=ai-not-configured')
+  const aiLimit = context.billing.plan?.aiMonthlyLimit ?? null
+  const aiAllowed = await db.transaction((tx) => consumeAiCall(tx, context.workspace.tenantId, aiLimit))
+  if (!aiAllowed) redirect('/workspace/cases?result=ai-quota-exceeded')
   const fmt = (d: Date | string | null) => d ? new Intl.DateTimeFormat('pt-AO', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(d)) : 'não definido'
   let prompt = ''
   try {
