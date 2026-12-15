@@ -24,17 +24,34 @@ export function AuthForm({ mode, redirectTo, clientPortal = false }: AuthFormPro
     const password = String(formData.get('password') ?? '')
 
     try {
-      const result = isSignUp
-        ? await authClient.signUp.email({
-            name: String(formData.get('name') ?? '').trim(),
-            email,
-            password,
-          })
-        : await authClient.signIn.email({ email, password })
-
-      if (result.error) {
-        setMessage('Não foi possível validar os dados. Verifique-os e tente novamente.')
-        return
+      if (isSignUp) {
+        const verifyCallback = `/verificar-email?verified=1${redirectTo ? `&next=${encodeURIComponent(redirectTo)}` : ''}`
+        const result = await authClient.signUp.email({
+          name: String(formData.get('name') ?? '').trim(),
+          email,
+          password,
+          callbackURL: verifyCallback,
+        })
+        if (result.error) {
+          setMessage('Não foi possível validar os dados. Verifique-os e tente novamente.')
+          return
+        }
+        // Sem token = verificação de e-mail exigida (Resend activo). O link de
+        // confirmação foi enviado; encaminhamos para a página de verificação.
+        if (result.data && result.data.token === null) {
+          router.push(`/verificar-email?email=${encodeURIComponent(email)}${redirectTo ? `&next=${encodeURIComponent(redirectTo)}` : ''}`)
+          return
+        }
+      } else {
+        const result = await authClient.signIn.email({ email, password })
+        if (result.error) {
+          if (result.error.code === 'EMAIL_NOT_VERIFIED') {
+            router.push(`/verificar-email?email=${encodeURIComponent(email)}${redirectTo ? `&next=${encodeURIComponent(redirectTo)}` : ''}`)
+            return
+          }
+          setMessage('Não foi possível validar os dados. Verifique-os e tente novamente.')
+          return
+        }
       }
 
       router.push(redirectTo || '/workspace')
@@ -67,6 +84,9 @@ export function AuthForm({ mode, redirectTo, clientPortal = false }: AuthFormPro
         {isSubmitting ? 'A processar…' : clientPortal ? 'Entrar no portal' : isSignUp ? 'Criar conta segura' : 'Entrar no espaço'}
         {!isSubmitting && <ArrowRight size={17} aria-hidden="true" />}
       </button>
+      {!isSignUp && !clientPortal && (
+        <p className="auth-forgot"><Link href="/recuperar-passe">Esqueceu a palavra-passe?</Link></p>
+      )}
       {clientPortal ? (
         <p className="auth-switch">O acesso ao portal é activado pelo seu escritório através de um link de convite.</p>
       ) : (

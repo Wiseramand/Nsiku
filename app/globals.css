@@ -214,6 +214,16 @@ a { color: inherit; }
 .form-message { margin: -5px 0 0; color: #9a3f36; font-size: 11px; line-height: 1.5; }
 .auth-legal { margin: 29px 0 0; color: #99958b; font-size: 10px; line-height: 1.75; text-align: center; }
 .auth-panel-footer { width: min(100%, 400px); }
+.auth-forgot { margin: 14px 0 0; text-align: center; font-size: 11px; }
+.auth-forgot a { color: #927543; font-weight: 600; text-decoration: none; }
+.auth-forgot a:hover { text-decoration: underline; }
+.form-message--ok { color: #2f6b4f; }
+.auth-heading h2 { display: flex; align-items: center; gap: 10px; }
+.auth-heading h2 svg { flex: 0 0 auto; color: #927543; }
+.auth-solo { min-height: 100svh; display: flex; align-items: center; justify-content: center; background: var(--nsiku-paper); padding: 32px 20px; }
+.auth-solo-inner { width: min(100%, 420px); display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.auth-solo-inner .auth-card { padding: 28px 0; }
+.auth-solo-footer { width: 100%; display: flex; justify-content: space-between; gap: 12px; color: #89867e; font-size: 8px; letter-spacing: .12em; }
 
 .workspace-layout { display: flex; min-height: 100svh; background: var(--nsiku-ivory); color: var(--nsiku-ink); }
 .workspace-sidebar { position: fixed; z-index: 20; display: flex; width: 246px; height: 100vh; height: 100dvh; min-height: 0; flex-direction: column; overflow-y: auto; overscroll-behavior-y: contain; padding: 25px 16px 14px; background: var(--nsiku-ink); color: #f1eee7; } .workspace-sidebar::-webkit-scrollbar { width: 6px; } .workspace-sidebar::-webkit-scrollbar-thumb { border-radius: 999px; background: rgba(200,169,106,.45); } .workspace-sidebar { scrollbar-color: rgba(200,169,106,.45) transparent; scrollbar-width: thin; } .workspace-nav { min-height: 0; overflow-y: auto; overscroll-behavior-y: contain; } .sidebar-bottom { flex: 0 0 auto; } .workspace-nav::-webkit-scrollbar { width: 5px; } .workspace-nav::-webkit-scrollbar-thumb { border-radius: 999px; background: rgba(200,169,106,.45); } .workspace-nav { scrollbar-color: rgba(200,169,106,.45) transparent; scrollbar-width: thin; }

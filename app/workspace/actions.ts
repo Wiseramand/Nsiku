@@ -460,6 +460,10 @@ export async function acceptInvitation(
         .update(lawFirmInvitations)
         .set({ status: 'accepted', acceptedBy: session.user.id, acceptedAt: new Date(), updatedAt: new Date() })
         .where(and(eq(lawFirmInvitations.id, invitation.id), eq(lawFirmInvitations.status, 'pending')))
+
+      // A posse do link enviado ao e-mail convidado comprova o endereço;
+      // a conta fica verificada para efeitos de acesso à equipa.
+      await tx.update(users).set({ emailVerified: true }).where(eq(users.id, session.user.id))
     })
   } catch (error) {
     failure = error instanceof ActionError

@@ -49,7 +49,7 @@ export const authClient = {
   },
   signUp: {
     ...baseAuthClient.signUp,
-    email: async (credentials: { email: string; password: string; name: string }) => {
+    email: async (credentials: { email: string; password: string; name: string; callbackURL?: string }) => {
       const clientId = credentials.email.toLowerCase();
       
       // Check client-side rate limit

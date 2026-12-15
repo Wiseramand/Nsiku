@@ -1,7 +1,12 @@
 import { betterAuth } from 'better-auth'
 import { pool } from '@/lib/db'
+import { isEmailEnabled, sendResetPasswordEmail, sendVerificationEmail } from '@/lib/email'
 
 const currentPreviewOrigin = 'https://desenvolvimento-nsiku-e87925746f35846f.v0.build'
+
+// A verificação de e-mail só é exigida quando o envio está configurado (Resend).
+// Sem chave, o desenvolvimento local continua com auto-login imediato.
+const requireEmailVerification = isEmailEnabled()
 
 export const auth = betterAuth({
   database: pool,
@@ -18,6 +23,18 @@ export const auth = betterAuth({
   emailAndPassword: {
     enabled: true,
     autoSignIn: true,
+    requireEmailVerification,
+    sendResetPassword: async ({ user, url }) => {
+      await sendResetPasswordEmail(user, url)
+    },
+  },
+  emailVerification: {
+    sendOnSignUp: requireEmailVerification,
+    autoSignInAfterVerification: true,
+    expiresIn: 60 * 60,
+    sendVerificationEmail: async ({ user, url }) => {
+      await sendVerificationEmail(user, url)
+    },
   },
   trustedOrigins: [
     ...(process.env.NODE_ENV === 'development'
