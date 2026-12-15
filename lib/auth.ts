@@ -1,4 +1,5 @@
 import { betterAuth } from 'better-auth'
+import { twoFactor } from 'better-auth/plugins'
 import { pool } from '@/lib/db'
 import { isEmailEnabled, sendResetPasswordEmail, sendVerificationEmail } from '@/lib/email'
 
@@ -60,6 +61,12 @@ export const auth = betterAuth({
     expiresIn: 60 * 60 * 24 * 7,
     updateAge: 60 * 60 * 24,
   },
+  plugins: [
+    twoFactor({
+      issuer: 'NSIKU',
+      accountLockout: { enabled: true, maxFailedAttempts: 10, durationSeconds: 900 },
+    }),
+  ],
   ...(process.env.NODE_ENV === 'development'
     ? {
         advanced: {

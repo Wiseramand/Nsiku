@@ -1,13 +1,16 @@
 'use client'
 
 import { createAuthClient } from 'better-auth/react'
+import { twoFactorClient } from 'better-auth/client/plugins'
 import { createAuthLimiters, MemoryStore } from './rate-limiter'
 
 // Client-side convenience limiter (per browser tab). The authoritative,
 // distributed limit is enforced server-side in lib/auth-middleware.ts.
 const { loginLimiter, signupLimiter } = createAuthLimiters(new MemoryStore())
 
-const baseAuthClient = createAuthClient()
+const baseAuthClient = createAuthClient({
+  plugins: [twoFactorClient()],
+})
 
 /**
  * Enhanced auth client with client-side rate limiting.
@@ -77,6 +80,7 @@ export const authClient = {
   },
   signOut: baseAuthClient.signOut,
   useSession: baseAuthClient.useSession,
+  twoFactor: baseAuthClient.twoFactor,
 }
 
-export const { signIn, signUp, signOut, useSession } = authClient
+export const { signIn, signUp, signOut, useSession, twoFactor } = authClient

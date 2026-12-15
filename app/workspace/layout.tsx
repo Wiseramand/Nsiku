@@ -7,7 +7,7 @@ export default async function WorkspaceLayout({ children }: { children: React.Re
   if (!context.workspace?.firm) return children
   const billing = await getFirmBilling(context.workspace.tenantId)
   return (
-    <WorkspaceBillingProvider modules={billing.modules} notice={billing.notice} isFirmAdmin={context.workspace.roleCode === 'firm_admin'}>
+    <WorkspaceBillingProvider modules={billing.modules} notice={billing.notice} isFirmAdmin={context.workspace.roleCode === 'firm_admin'} twoFactorEnabled={Boolean((context.session.user as { twoFactorEnabled?: boolean }).twoFactorEnabled)}>
       {children}
     </WorkspaceBillingProvider>
   )

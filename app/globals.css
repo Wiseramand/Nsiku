@@ -2067,3 +2067,32 @@ a { color: inherit; }
   .billing-banner { flex-direction: column; align-items: flex-start; gap: 6px; }
 }
 
+
+/* Segurança da conta (2FA) */
+.auth-link-button { border: 0; background: none; padding: 0; color: #987944; font-size: inherit; font-weight: 600; cursor: pointer; text-decoration: underline; }
+.security-layout { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+.security-card { padding: 22px; border: 1px solid #e7e3d9; border-radius: 4px; background: var(--nsiku-paper); }
+.security-card--info { background: #fbfaf5; }
+.security-card-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 12px; color: #987944; }
+.security-card-heading h2 { margin: 2px 0 0; color: #2e2b23; font-family: Georgia, serif; font-size: 19px; }
+.security-description { margin: 0 0 16px; color: #5c594f; font-size: 12px; line-height: 1.7; }
+.security-notice { margin: 0 0 14px; padding: 10px 12px; border: 1px solid #cfd8c8; border-radius: 4px; background: #f2f5ee; color: #3d5c3c; font-size: 11px; }
+.security-warning { margin: 0 0 12px; padding: 10px 12px; border: 1px solid #e6d5af; border-radius: 4px; background: #fffae6; color: #7a5c2a; font-size: 11px; }
+.security-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.security-actions .button-primary, .security-actions .button-secondary { gap: 6px; }
+.security-danger { color: #9a3f36; border-color: #ead8d2; }
+.security-danger:hover { border-color: #9a3f36; background: #fbf3f0; }
+.security-form { display: grid; gap: 12px; margin-top: 14px; }
+.security-form h3 { margin: 6px 0 0; color: #2e2b23; font-size: 13px; }
+.security-setup { display: grid; gap: 10px; margin-top: 14px; }
+.security-setup h3 { margin: 8px 0 0; color: #2e2b23; font-size: 13px; }
+.security-setup p { margin: 0; color: #5c594f; font-size: 11px; line-height: 1.6; }
+.security-qr { display: flex; justify-content: center; padding: 16px; border: 1px solid #e7e3d9; border-radius: 6px; background: #fff; }
+.security-secret { word-break: break-all; font-family: monospace; font-size: 10px; padding: 10px 14px; }
+.security-codes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin: 4px 0; padding: 0; list-style: none; }
+.security-codes code { display: block; padding: 7px 10px; border: 1px solid #e7e3d9; border-radius: 4px; background: #fffefa; color: #454238; font-size: 11px; letter-spacing: .06em; }
+.security-tips { display: grid; gap: 10px; margin: 0; padding-left: 18px; color: #5c594f; font-size: 11px; line-height: 1.6; }
+@media (max-width: 900px) {
+  .security-layout { grid-template-columns: 1fr; }
+  .security-codes { grid-template-columns: 1fr; }
+}

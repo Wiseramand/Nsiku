@@ -52,6 +52,10 @@ export function AuthForm({ mode, redirectTo, clientPortal = false }: AuthFormPro
           setMessage('Não foi possível validar os dados. Verifique-os e tente novamente.')
           return
         }
+        if (result.data && 'twoFactorRedirect' in result.data && result.data.twoFactorRedirect) {
+          router.push(`/verificar-2fa${redirectTo ? `?next=${encodeURIComponent(redirectTo)}` : ''}`)
+          return
+        }
       }
 
       router.push(redirectTo || '/workspace')
